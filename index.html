@@ -17,7 +17,7 @@ button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* Login */
-#login{min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0,#12303a,var(--bg) 60%)}
+#login,#banned{min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0,#12303a,var(--bg) 60%)}
 .card{width:100%;max-width:380px;background:var(--panel);border-radius:20px;padding:36px 28px;text-align:center;box-shadow:0 20px 60px #0008}
 .logo{width:72px;height:72px;margin:0 auto 18px;border-radius:50%;background:var(--accent);display:grid;place-items:center}
 .logo svg{width:38px;height:38px;fill:#fff}
@@ -110,6 +110,41 @@ textarea::placeholder{color:var(--muted)}
 .flash .bub{animation:fl 1.2s}
 @keyframes fl{30%{filter:brightness(1.7)}}
 @media(prefers-reduced-motion:reduce){.dot,.flash .bub{animation:none}}
+
+/* Owner & admin system */
+.nm{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.bdg{font-size:.68rem;font-weight:700;padding:1px 8px;border:1px solid;border-radius:10px;white-space:nowrap;line-height:1.5}
+.bdg.owner{background:linear-gradient(135deg,#7a5c00,#2e2300);color:#ffe27a;border-color:#ffd54a;box-shadow:0 0 6px #ffd54a99;animation:glow 2s ease-in-out infinite}
+.bdg.admin{background:#0d3a6e;color:#8ec5ff;border-color:#3b8fe8}
+@keyframes glow{50%{box-shadow:0 0 14px #ffd54a}}
+#pinbar{display:flex;align-items:center;background:var(--panel);border-bottom:1px solid #2f3b43}
+#pinMain{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:8px 14px;text-align:start}
+#pinMain .pt{display:block;min-width:0;border-inline-start:3px solid #ffd54a;padding-inline-start:8px}
+#pinMain b{display:block;font-size:.78rem;color:#ffe27a}
+#pinMain .pt span{display:block;font-size:.85rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lockbar{align-self:stretch;border-radius:0;background:var(--panel);color:var(--muted);padding:14px}
+.obtn{background:#3a2c00;color:#ffe27a;border:1px solid #ffd54a;padding:8px 14px;border-radius:18px;font-size:.85rem;white-space:nowrap}
+#panel{position:fixed;inset:0;z-index:40;background:#000a;display:flex;justify-content:flex-end}
+#sheet{width:min(480px,100%);height:100%;background:var(--bg);display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;justify-content:space-between;background:var(--panel);padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top))}
+.pc{display:flex;gap:8px;padding:12px;flex-wrap:wrap}
+.pc button,.uact button,#bd button{background:var(--field);padding:8px 12px;border-radius:10px;font-size:.85rem}
+.pc button:hover,.uact button:hover{background:#34464f}
+button.danger{background:#4a1d24!important;color:#ffb3bc}
+#usearch{margin:0 12px 8px;background:var(--field);border:0;outline:0;border-radius:20px;padding:10px 16px;color:var(--text);font:inherit}
+#ulist{flex:1;overflow-y:auto}
+.urow{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;padding:10px 12px;border-bottom:1px solid #1b2a33}
+.uinfo{min-width:0}
+.uinfo .sub{overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:right}
+.uact{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:.7rem;color:var(--muted)}
+.tag.bad{color:var(--danger)}
+#bd{position:fixed;inset:0;z-index:50;background:#000b;display:grid;place-items:center;padding:16px}
+.bdbox{background:var(--panel);border-radius:16px;padding:18px;width:min(380px,100%);display:flex;flex-direction:column;gap:12px}
+.bdbox input{background:var(--field);border:0;outline:0;border-radius:10px;padding:10px 14px;color:var(--text);font:inherit}
+#bdQuick,.bdrow{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:520px){.gicon{display:none}#logout,.obtn{padding:6px 10px;font-size:.76rem}}
+@media(prefers-reduced-motion:reduce){.bdg.owner{animation:none}}
 </style>
 </head>
 <body>
@@ -132,13 +167,16 @@ textarea::placeholder{color:var(--muted)}
 <div id="app" hidden>
   <header>
     <div class="gicon"><svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg></div>
-    <div><div class="ttl">دردشة المجموعة</div><div class="sub">غرفة عامة</div></div>
+    <div><div class="ttl">دردشة المجموعة</div><div class="sub" id="sub">غرفة عامة</div></div>
     <div class="sp"></div>
     <span id="meName"></span>
     <div id="meSlot"></div>
+    <button id="ownerBtn" class="obtn" type="button" hidden>👑 لوحة الأونر</button>
     <button id="logout" type="button">تسجيل الخروج</button>
   </header>
+  <div id="pinbar" hidden><button id="pinMain" type="button"><span aria-hidden="true">📌</span><span class="pt"><b id="pinName"></b><span id="pinTxt"></span></span></button><button id="unpin" class="ib" type="button" aria-label="إلغاء التثبيت" hidden>✕</button></div>
   <div id="msgs" aria-live="polite"><div id="empty" class="sys">لا توجد رسائل بعد. اكتب أول رسالة 👋</div></div>
+  <div id="lockbar" class="sys" hidden></div>
   <div id="replybar" hidden><div><b id="rpName"></b><span id="rpTxt"></span></div><button id="rpX" class="ib" type="button" aria-label="إلغاء الرد">✕</button></div>
   <div id="emo" hidden></div>
   <div id="form">
@@ -157,10 +195,38 @@ textarea::placeholder{color:var(--muted)}
 <div id="menu" hidden><button id="rep" type="button" aria-label="رد"><svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg></button></div>
 <div id="lb" hidden><img alt=""></div>
 
+<main id="banned" hidden>
+  <div class="card">
+    <h1>🚫 تم حظرك</h1>
+    <p>قام الأونر بحظرك من هذه الدردشة، ولا يمكنك قراءة الرسائل أو إرسالها.</p>
+    <button id="bnOut" class="gbtn" type="button">تسجيل الخروج</button>
+  </div>
+</main>
+<div id="panel" hidden>
+  <div id="sheet" role="dialog" aria-label="لوحة الأونر">
+    <div class="ph"><b>👑 لوحة الأونر</b><button id="pClose" class="ib" type="button" aria-label="إغلاق">✕</button></div>
+    <div class="pc"><button id="lockBtn" type="button"></button><button id="clearBtn" class="danger" type="button">🗑️ مسح كل الرسائل</button></div>
+    <input id="usearch" type="search" placeholder="ابحث بالاسم أو البريد" aria-label="بحث">
+    <div id="ulist"></div>
+  </div>
+</div>
+<div id="bd" hidden>
+  <div class="bdbox">
+    <b id="bdTitle"></b>
+    <input id="bdIn" maxlength="20" placeholder="نص الشارة (مثل VIP)" aria-label="نص الشارة">
+    <div id="bdQuick"></div>
+    <div class="bdrow"><button id="bdSave" type="button">حفظ</button><button id="bdDel" type="button">إزالة الشارة</button><button id="bdX" type="button">إلغاء</button></div>
+  </div>
+</div>
+
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, push, query, limitToLast, onChildAdded, onChildChanged, onValue, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, push, query, limitToLast, onChildAdded, onChildChanged, onChildRemoved, onValue, set, update, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+/* Owner identity: the verified Google account with this email becomes the Owner.
+   Keep it identical to the email inside the database rules. */
+const OWNER_EMAIL = "alsydsalhalsydsalh53@gmail.com";
 
 /* ============================================================
    >>> PLACEHOLDER: paste YOUR Firebase web-app config here <<<
@@ -169,14 +235,11 @@ import { getDatabase, ref, push, query, limitToLast, onChildAdded, onChildChange
           3) Project settings > Your apps > Web (</>) > copy config
    ============================================================ */
 const firebaseConfig = {
-    apiKey: "AIzaSyA7X-byeTCApW2MLq9DuATjfFhWmOUxNz4",
-    authDomain: "friends-chat-abafd" + ".firebaseapp.com",
-  databaseURL: "https://friends-chat-abafd-default-rtdb.firebaseio.com",
-  projectId: "friends-chat-abafd",
-  storageBucket: "friends-chat-abafd.firebasestorage.app",
-  messagingSenderId: "177534728685",
-  appId: "1:177534728685:web:82d4fff3b74048397f4fe4",
-  measurementId: "G-QZBFEGX75Z"
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+  projectId: "YOUR_PROJECT_ID",
+  appId: "YOUR_APP_ID"
 };
 /* ============================================================ */
 
@@ -186,7 +249,8 @@ const configured = !firebaseConfig.apiKey.startsWith("YOUR_");
 let auth, db, me = null, stopListening = null, ready = false;
 const rows = new Map();
 let replyTo = null;
-const menu = $("menu"), lb = $("lb"), emo = $("emo"), replybar = $("replybar"), composer = $("form");
+let ownerUid = null, usersMap = {}, settings = {}, emails = {}, offMsgs = null, offEmails = null;
+const menu = $("menu"), lb = $("lb"), emo = $("emo"), replybar = $("replybar"), composer = $("form"), panel = $("panel");
 
 if (!configured) {
   errEl.textContent = "⚠️ افتح الملف وضع إعدادات Firebase الخاصة بك داخل firebaseConfig أولاً.";
@@ -264,21 +328,9 @@ function enter(user) {
   $("meName").textContent = nameOf(user);
   $("meSlot").replaceChildren(avatar(nameOf(user), user.photoURL));
 
-  rows.clear();
-  const q = query(ref(db, "messages"), limitToLast(50));
-  const offAdd = onChildAdded(q, snap => {
-    const m = snap.val();
-    render(snap.key, m, !ready);
-    if (ready && m.uid !== me.uid) beep();
-  }, () => notice("تعذّر تحميل الرسائل. تأكد من نشر قواعد قاعدة البيانات."));
-  const offChg = onChildChanged(q, snap => {      // reactions added/removed
-    const r = rows.get(snap.key);
-    if (r) { r.m.reactions = snap.val().reactions; paintRx(snap.key); }
-  });
-  // The one-time "value" event fires after all existing messages were delivered,
-  // so only messages arriving after it trigger the sound.
-  onValue(q, () => { ready = true; }, { onlyOnce: true });
-  stopListening = () => { offAdd(); offChg(); };
+  if (stopListening) stopListening();
+  registerMe(user);
+  stopListening = watchAll();
   inp.focus();
 }
 
@@ -318,12 +370,12 @@ function player(src, dur) {               // custom player: WebM notes often lac
   return w;
 }
 
-function render(id, m, force) {
+function render(id, m, force, prev) {
   empty.remove();
   const mine = m.uid === me.uid;
   const stick = force || mine || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
   const row = el("div", "row " + (mine ? "me" : "other")), bub = el("div", "bub");
-  const nm = el("div", "nm", m.name || "مستخدم");
+  const nm = el("div", "nm");
   nm.style.color = mine ? "#7fe0c8" : `hsl(${hue(m.uid || "")} 70% 72%)`;
   bub.append(nm);
   if (m.replyTo) {
@@ -335,7 +387,7 @@ function render(id, m, force) {
   if (m.type === "image" && m.img) {
     const i = new Image(); i.className = "pic"; i.alt = "صورة"; i.src = m.img;
     i.onclick = () => { lb.firstElementChild.src = m.img; lb.hidden = false; };
-    i.onload = () => { if (stick) box.scrollTop = box.scrollHeight; };
+    i.onload = () => { if (stick && !row.nextElementSibling) box.scrollTop = box.scrollHeight; };
     bub.append(i);
   }
   if (m.type === "audio" && m.audio) bub.append(player(m.audio, m.dur || 0));
@@ -344,15 +396,18 @@ function render(id, m, force) {
   const rx = el("div", "rx");
   bub.append(tm, rx);
   row.append(avatar(m.name || "؟", m.photo), bub);
-  box.append(row);
-  if (stick) box.scrollTop = box.scrollHeight;
-  rows.set(id, { row, rx, m });
-  paintRx(id);
+  const p = prev && rows.get(prev);
+  p ? p.row.after(row) : box.prepend(row);   // keeps order when older messages reappear after a delete
+  const last = !row.nextElementSibling;
+  if (stick && last) box.scrollTop = box.scrollHeight;
+  rows.set(id, { row, rx, nm, m });
+  paintName(id); paintRx(id);
   bub.onclick = e => {                      // tap a bubble: quick reactions + reply
     if (e.target.closest("button,img,.quote")) return;
     menuId === id && !menu.hidden ? closeMenu() : openMenu(id, bub);
   };
   bub.ondblclick = () => { closeMenu(); react(id, QUICK[0]); };
+  return last;
 }
 
 function jump(id) {
@@ -382,11 +437,13 @@ function react(id, emoji) {                 // same emoji again removes your rea
 QUICK.forEach(e => { const b = el("button", null, e); b.type = "button"; menu.insertBefore(b, $("rep")); });
 menu.onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  b.id === "rep" ? startReply(menuId) : react(menuId, b.textContent);
+  const id = menuId;
+  if (b.id === "rep") startReply(id); else if (b.id === "pinB") togglePin(id); else if (b.id === "delB") delMsg(id); else react(id, b.textContent);
   closeMenu();
 };
 function openMenu(id, bub) {
   menuId = id; menu.hidden = false;
+  $("pinB").hidden = !isStaff(); $("delB").hidden = !(isStaff() || rows.get(id).m.uid === me.uid);
   const r = bub.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
   menu.style.top = (r.top - h - 6 < 64 ? r.bottom + 6 : r.top - h - 6) + "px";
   menu.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + "px";
@@ -407,6 +464,7 @@ $("rpX").onclick = cancelReply;
 
 /* ---------- Sending ---------- */
 async function post(extra) {
+  if (composer.hidden) return;
   const msg = { uid: me.uid, name: nameOf(me), photo: me.photoURL || "", ts: serverTimestamp(), ...extra };
   if (replyTo) { msg.replyTo = replyTo; cancelReply(); }
   try { await push(ref(db, "messages"), msg); }
@@ -496,6 +554,184 @@ $("rc").onclick = () => stopRec(false);
 /* ---------- Lightbox + Escape ---------- */
 lb.onclick = () => { lb.hidden = true; };
 addEventListener("keydown", e => { if (e.key === "Escape") { closeMenu(); lb.hidden = true; emo.hidden = true; } });
+
+/* ---------- Owner & admin system ---------- */
+const isOwner = () => !!me && ownerUid === me.uid;
+const isStaff = () => !!me && (isOwner() || (usersMap[me.uid] || {}).role === "admin");
+const fail = () => alert("تعذّر تنفيذ الإجراء. تأكد من نشر قواعد قاعدة البيانات الجديدة.");
+const flag = (uid, key, val) => set(ref(db, `users/${uid}/${key}`), val).catch(fail);
+const rulesErr = () => notice("تعذّر تحميل بيانات الإدارة. انشر قواعد قاعدة البيانات الجديدة.");
+
+function registerMe(u) {                    // every user who enters appears in the owner panel
+  update(ref(db, "users/" + u.uid), { name: nameOf(u).slice(0, 100), photo: u.photoURL || "", seen: serverTimestamp() }).catch(() => {});
+  if (u.email) set(ref(db, "emails/" + u.uid), u.email).catch(() => {});   // readable by the Owner only
+}
+
+function watchAll() {
+  const offs = [
+    onValue(ref(db, "owner"), s => {
+      ownerUid = s.val();
+      if (!ownerUid && me && me.emailVerified && (me.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase())
+        set(ref(db, "owner"), me.uid).catch(() => {});       // first sign-in of the owner email claims ownership
+      applyState();
+    }, rulesErr),
+    onValue(ref(db, "users"), s => { usersMap = s.val() || {}; applyState(); }, rulesErr),
+    onValue(ref(db, "settings"), s => { settings = s.val() || {}; applyState(); }, rulesErr)
+  ];
+  return () => {
+    offs.forEach(f => f()); stopMessages();
+    if (offEmails) { offEmails(); offEmails = null; }
+    usersMap = {}; settings = {}; emails = {}; ownerUid = null;
+    panel.hidden = true; $("banned").hidden = true; $("pinbar").hidden = true;
+    $("lockbar").hidden = true; $("ownerBtn").hidden = true; composer.hidden = false;
+  };
+}
+
+function startMessages() {
+  if (offMsgs) return;
+  ready = false; rows.clear(); box.replaceChildren(empty);
+  const q = query(ref(db, "messages"), limitToLast(50));
+  const a = onChildAdded(q, (snap, prev) => {
+    const m = snap.val();
+    if (render(snap.key, m, !ready, prev) && ready && m.uid !== me.uid) beep();
+  }, () => notice("تعذّر تحميل الرسائل. تأكد من نشر قواعد قاعدة البيانات."));
+  const c = onChildChanged(q, snap => {     // reactions added/removed
+    const r = rows.get(snap.key);
+    if (r) { r.m.reactions = snap.val().reactions; paintRx(snap.key); }
+  });
+  const d = onChildRemoved(q, snap => {     // deleted by the author, an admin or the owner
+    const r = rows.get(snap.key); if (!r) return;
+    r.row.remove(); rows.delete(snap.key);
+    if (!rows.size) box.append(empty);
+  });
+  // The one-time "value" event fires after all existing messages were delivered,
+  // so only messages arriving after it trigger the sound.
+  onValue(q, () => { ready = true; }, { onlyOnce: true });
+  offMsgs = () => { a(); c(); d(); };
+}
+function stopMessages() { if (offMsgs) { offMsgs(); offMsgs = null; } }
+
+function applyState() {                     // re-evaluates role / mute / ban / lock whenever data changes
+  if (!me) return;
+  const my = usersMap[me.uid] || {}, locked = !!settings.locked;
+  $("app").hidden = !!my.banned; $("banned").hidden = !my.banned;
+  if (my.banned) { stopMessages(); return; }
+  startMessages();
+  if (isOwner() && !offEmails) offEmails = onValue(ref(db, "emails"), s => { emails = s.val() || {}; renderPanel(); }, () => {});
+  $("ownerBtn").hidden = !isOwner();
+  if (!isOwner()) panel.hidden = true;
+  const off = my.muted ? "🔇 تم كتمك، لا يمكنك إرسال رسائل."
+    : locked && !isStaff() ? "🔒 الدردشة مقفلة، فقط الأونر والأدمن يمكنهم الكتابة." : "";
+  $("lockbar").textContent = off; $("lockbar").hidden = !off; composer.hidden = !!off;
+  if (off) { emo.hidden = true; cancelReply(); stopRec(false); }
+  $("sub").textContent = locked ? "غرفة عامة · 🔒 مقفلة" : "غرفة عامة";
+  paintPin();
+  rows.forEach((_, id) => paintName(id));
+  renderPanel();
+}
+
+/* ---------- Badges ---------- */
+function tint(b, text) {
+  const h = hue(text);
+  b.style.cssText = `background:hsl(${h} 65% 28%);color:hsl(${h} 95% 85%);border-color:hsl(${h} 70% 50%)`;
+  return b;
+}
+function badges(uid) {
+  const u = usersMap[uid] || {}, out = [];
+  if (uid === ownerUid) out.push(el("span", "bdg owner", "👑 الأونر"));
+  else if (u.role === "admin") out.push(el("span", "bdg admin", "🛡️ أدمن"));
+  if (u.badge) out.push(tint(el("span", "bdg", u.badge), u.badge));
+  return out;
+}
+function paintName(id) {
+  const r = rows.get(id); if (!r) return;
+  r.nm.replaceChildren(el("span", null, r.m.name || "مستخدم"), ...badges(r.m.uid));
+}
+
+/* ---------- Pin / delete (owner + admins) ---------- */
+const pinB = el("button", null, "📌"), delB = el("button", null, "🗑️");
+pinB.id = "pinB"; delB.id = "delB"; pinB.type = delB.type = "button";
+pinB.setAttribute("aria-label", "تثبيت"); delB.setAttribute("aria-label", "حذف");
+menu.append(pinB, delB);
+
+function togglePin(id) {
+  const r = rows.get(id); if (!r) return;
+  if (settings.pinned && settings.pinned.id === id) return remove(ref(db, "settings/pinned")).catch(fail);
+  set(ref(db, "settings/pinned"), { id, name: r.m.name || "مستخدم", text: snip(r.m) }).catch(fail);
+}
+function delMsg(id) {
+  if (!confirm("حذف هذه الرسالة؟")) return;
+  remove(ref(db, "messages/" + id)).catch(fail);
+  if (isStaff() && settings.pinned && settings.pinned.id === id) remove(ref(db, "settings/pinned")).catch(() => {});
+}
+function paintPin() {
+  const p = settings.pinned;
+  $("pinbar").hidden = !p;
+  if (!p) return;
+  $("pinName").textContent = p.name; $("pinTxt").textContent = p.text;
+  $("unpin").hidden = !isStaff();
+}
+$("pinMain").onclick = () => { if (settings.pinned) jump(settings.pinned.id); };
+$("unpin").onclick = () => remove(ref(db, "settings/pinned")).catch(fail);
+
+/* ---------- Owner panel ---------- */
+let bdUid = null;
+$("ownerBtn").onclick = () => { panel.hidden = false; renderPanel(); };
+$("pClose").onclick = () => { panel.hidden = true; };
+panel.onclick = e => { if (e.target === panel) panel.hidden = true; };
+$("usearch").oninput = renderPanel;
+$("bnOut").onclick = () => signOut(auth);
+$("lockBtn").onclick = () => set(ref(db, "settings/locked"), settings.locked ? null : true).catch(fail);
+$("clearBtn").onclick = () => {
+  if (!confirm("حذف كل الرسائل نهائياً؟ لا يمكن التراجع عن هذا الإجراء.")) return;
+  remove(ref(db, "messages")).then(() => remove(ref(db, "settings/pinned"))).catch(fail);
+};
+
+function renderPanel() {
+  if (panel.hidden) return;
+  $("lockBtn").textContent = settings.locked ? "🔓 فتح الدردشة" : "🔒 قفل الدردشة";
+  const f = $("usearch").value.trim().toLowerCase();
+  const list = Object.entries(usersMap)
+    .filter(([id, u]) => !f || (u.name || "").toLowerCase().includes(f) || (emails[id] || "").toLowerCase().includes(f))
+    .sort((a, b) => (b[0] === ownerUid) - (a[0] === ownerUid) || (b[1].role === "admin") - (a[1].role === "admin") || (b[1].seen || 0) - (a[1].seen || 0));
+  $("ulist").replaceChildren(...list.map(([id, u]) => {
+    const row = el("div", "urow"), info = el("div", "uinfo"), top = el("div", "nm");
+    top.append(el("span", null, u.name || "مستخدم"), ...badges(id));
+    if (u.muted) top.append(el("span", "tag", "🔇 مكتوم"));
+    if (u.banned) top.append(el("span", "tag bad", "🚫 محظور"));
+    info.append(top, el("div", "sub", emails[id] || ""));
+    row.append(avatar(u.name || "؟", u.photo), info);
+    if (id !== ownerUid) {
+      const act = el("div", "uact");
+      [
+        [u.role === "admin" ? "إزالة الأدمن" : "ترقية لأدمن", () => flag(id, "role", u.role === "admin" ? null : "admin")],
+        ["🏷️ شارة", () => openBadge(id)],
+        [u.muted ? "فك الكتم" : "كتم", () => flag(id, "muted", u.muted ? null : true)],
+        [u.banned ? "رفع الحظر" : "حظر / طرد", () => {
+          if (u.banned || confirm("حظر " + (u.name || "هذا المستخدم") + " وطرده من الدردشة؟")) flag(id, "banned", u.banned ? null : true);
+        }, u.banned ? "" : "danger"]
+      ].forEach(([t, fn, c]) => { const b = el("button", c || null, t); b.type = "button"; b.onclick = fn; act.append(b); });
+      row.append(act);
+    }
+    return row;
+  }));
+}
+
+function openBadge(id) {
+  bdUid = id;
+  $("bdTitle").textContent = "شارة " + ((usersMap[id] || {}).name || "المستخدم");
+  $("bdIn").value = (usersMap[id] || {}).badge || "";
+  $("bd").hidden = false; $("bdIn").focus();
+}
+["VIP", "مطور", "أسطورة", "مميز", "داعم"].forEach(t => {
+  const b = tint(el("button", "bdg", t), t); b.type = "button";
+  b.onclick = () => { $("bdIn").value = t; };
+  $("bdQuick").append(b);
+});
+$("bdSave").onclick = () => { flag(bdUid, "badge", $("bdIn").value.trim().slice(0, 20) || null); $("bd").hidden = true; };
+$("bdDel").onclick = () => { flag(bdUid, "badge", null); $("bd").hidden = true; };
+$("bdX").onclick = () => { $("bd").hidden = true; };
+addEventListener("keydown", e => { if (e.key === "Escape") { $("bd").hidden = true; panel.hidden = true; } });
 </script>
 </body>
 </html>
