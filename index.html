@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#202c33">
+<title>دردشة المجموعة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b141a;--panel:#202c33;--field:#2a3942;--me:#005c4b;--text:#e9edef;--muted:#8696a0;--accent:#00a884;--danger:#f15c6d}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:Tajawal,"Segoe UI",Tahoma,system-ui,sans-serif;background:#060b0e;color:var(--text);-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Login */
+#login{min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0,#12303a,var(--bg) 60%)}
+.card{width:100%;max-width:380px;background:var(--panel);border-radius:20px;padding:36px 28px;text-align:center;box-shadow:0 20px 60px #0008}
+.logo{width:72px;height:72px;margin:0 auto 18px;border-radius:50%;background:var(--accent);display:grid;place-items:center}
+.logo svg{width:38px;height:38px;fill:#fff}
+.card h1{font-size:1.5rem;margin-bottom:8px}
+.card p{color:var(--muted);margin-bottom:26px;line-height:1.7}
+.gbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;color:#1f1f1f;font-weight:500;padding:13px;border-radius:12px;font-size:1rem;transition:background .15s}
+.gbtn:hover{background:#f1f3f4}
+.gbtn:disabled{opacity:.6;cursor:not-allowed}
+.gbtn svg{width:22px;height:22px}
+#err{color:var(--danger);font-size:.9rem;margin-top:16px;line-height:1.7}
+
+/* Chat shell */
+#app{height:100dvh;display:flex;flex-direction:column;max-width:960px;margin:0 auto;background:var(--bg)}
+@media(min-width:900px){#app{height:calc(100dvh - 32px);margin-block:16px;border-radius:14px;overflow:hidden;box-shadow:0 10px 50px #000a}}
+header{display:flex;align-items:center;gap:12px;background:var(--panel);padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
+.gicon{width:40px;height:40px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:none}
+.gicon svg{width:22px;height:22px;fill:#fff}
+.ttl{font-weight:700;line-height:1.2}
+.sub{font-size:.78rem;color:var(--muted)}
+.sp{flex:1}
+#meName{font-size:.88rem;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#logout{background:var(--field);padding:8px 14px;border-radius:18px;font-size:.85rem;transition:background .15s}
+#logout:hover{background:#34464f}
+@media(max-width:520px){#meName{display:none}}
+
+/* Messages */
+#msgs{flex:1;overflow-y:auto;padding:16px 12px;display:flex;flex-direction:column;gap:8px;background:radial-gradient(circle at 20% 10%,#10222b,transparent 45%),var(--bg);scrollbar-width:thin;scrollbar-color:#374248 transparent}
+.row{display:flex;align-items:flex-start;gap:8px;max-width:85%}
+.row.me{align-self:flex-start}                       /* right side in RTL */
+.row.other{align-self:flex-end;flex-direction:row-reverse} /* left side in RTL */
+.av{width:34px;height:34px;border-radius:50%;flex:none;overflow:hidden;background:var(--field);display:grid;place-items:center;font-weight:700;font-size:.9rem}
+.av img{width:100%;height:100%;object-fit:cover}
+.bub{padding:6px 10px 5px;border-radius:12px;background:var(--panel);min-width:84px;overflow-wrap:anywhere;box-shadow:0 1px 1px #0005}
+.me .bub{background:var(--me);border-top-right-radius:2px}
+.other .bub{border-top-left-radius:2px}
+.nm{font-size:.8rem;font-weight:700;margin-bottom:2px}
+.tx{white-space:pre-wrap;line-height:1.55;font-size:.97rem}
+.tm{font-size:.68rem;color:var(--muted);text-align:left;margin-top:2px}
+.sys{align-self:center;background:#182229;color:#ffd279;font-size:.82rem;padding:6px 14px;border-radius:8px;text-align:center}
+
+/* Composer */
+#replybar{display:flex;align-items:center;gap:10px;background:var(--panel);padding:8px 14px;border-top:1px solid #2f3b43}
+#replybar div{flex:1;min-width:0;border-inline-start:3px solid var(--accent);padding-inline-start:8px}
+#replybar b{display:block;font-size:.8rem;color:#7fe0c8}
+#replybar span{display:block;font-size:.85rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#emo{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));max-height:200px;overflow-y:auto;background:var(--panel);border-top:1px solid #2f3b43;padding:6px 10px}
+#emo button{font-size:1.5rem;padding:6px;border-radius:8px}
+#emo button:hover{background:var(--field)}
+#form{display:flex;align-items:flex-end;gap:6px;background:var(--panel);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.ib{width:40px;height:44px;display:grid;place-items:center;flex:none;color:var(--muted)}
+.ib:hover{color:var(--text)}
+.ib svg{width:24px;height:24px;fill:currentColor}
+textarea{flex:1;resize:none;max-height:120px;background:var(--field);color:var(--text);border:0;outline:0;border-radius:22px;padding:11px 16px;font:inherit;line-height:1.4}
+textarea::placeholder{color:var(--muted)}
+#act{width:44px;height:44px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:none;transition:filter .15s}
+#act:hover{filter:brightness(1.1)}
+#act svg{width:22px;height:22px;fill:#fff}
+#act .snd{display:none;transform:scaleX(-1)} /* arrow points left in RTL */
+#form.has-text #act .mic,#form.rec #act .mic{display:none}
+#form.has-text #act .snd,#form.rec #act .snd{display:block}
+#recbar{display:none;flex:1;align-items:center;gap:10px;padding:0 8px;min-height:44px}
+#form.rec #recbar{display:flex}
+#form.rec textarea,#form.rec #emoBtn,#form.rec #att{display:none}
+#rt{font-variant-numeric:tabular-nums}
+#rc{margin-inline-start:auto;color:var(--muted);padding:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--danger);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+
+/* Images, voice notes, replies, reactions */
+.pic{display:block;width:260px;max-width:100%;height:auto;border-radius:8px;margin:2px 0 4px;cursor:zoom-in}
+.vn{display:flex;align-items:center;gap:10px;min-width:210px;padding:2px 0}
+.vp{width:36px;height:36px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:none}
+.vp svg{width:20px;height:20px;fill:#fff}
+.vb{flex:1;height:4px;background:#ffffff33;border-radius:2px;overflow:hidden}
+.vb i{display:block;height:100%;width:0;background:#fff}
+.vt{font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.quote{background:#0003;border-inline-start:3px solid var(--accent);border-radius:6px;padding:4px 8px;margin-bottom:4px;cursor:pointer}
+.quote b{display:block;font-size:.78rem;color:#7fe0c8}
+.quote span{display:block;font-size:.82rem;color:var(--muted);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx{display:flex;flex-wrap:wrap;gap:4px}
+.rx:not(:empty){margin-top:4px}
+.chip{background:#0004;border:1px solid transparent;border-radius:12px;padding:1px 8px;font-size:.85rem}
+.chip.on{border-color:var(--accent);background:#00a88433}
+#menu{position:fixed;z-index:20;display:flex;gap:2px;background:var(--panel);border-radius:24px;padding:4px 6px;box-shadow:0 4px 20px #000a}
+#menu button{font-size:1.35rem;width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
+#menu button:hover{background:var(--field)}
+#menu svg{width:20px;height:20px;fill:var(--muted)}
+#lb{position:fixed;inset:0;z-index:30;background:#000d;display:grid;place-items:center;cursor:zoom-out}
+#lb img{max-width:95vw;max-height:90dvh;border-radius:6px}
+.flash .bub{animation:fl 1.2s}
+@keyframes fl{30%{filter:brightness(1.7)}}
+@media(prefers-reduced-motion:reduce){.dot,.flash .bub{animation:none}}
+</style>
+</head>
+<body>
+
+<!-- Login screen -->
+<main id="login">
+  <div class="card">
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg></div>
+    <h1>دردشة المجموعة</h1>
+    <p>سجّل الدخول بحساب جوجل للانضمام إلى المحادثة مباشرة.</p>
+    <button id="loginBtn" class="gbtn" type="button">
+      <svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+      تسجيل الدخول بحساب جوجل
+    </button>
+    <div id="err" role="alert"></div>
+  </div>
+</main>
+
+<!-- Chat screen -->
+<div id="app" hidden>
+  <header>
+    <div class="gicon"><svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg></div>
+    <div><div class="ttl">دردشة المجموعة</div><div class="sub">غرفة عامة</div></div>
+    <div class="sp"></div>
+    <span id="meName"></span>
+    <div id="meSlot"></div>
+    <button id="logout" type="button">تسجيل الخروج</button>
+  </header>
+  <div id="msgs" aria-live="polite"><div id="empty" class="sys">لا توجد رسائل بعد. اكتب أول رسالة 👋</div></div>
+  <div id="replybar" hidden><div><b id="rpName"></b><span id="rpTxt"></span></div><button id="rpX" class="ib" type="button" aria-label="إلغاء الرد">✕</button></div>
+  <div id="emo" hidden></div>
+  <div id="form">
+    <button id="emoBtn" class="ib" type="button" aria-label="إيموجي"><svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg></button>
+    <textarea id="inp" dir="auto" rows="1" maxlength="1000" placeholder="اكتب رسالة" aria-label="الرسالة"></textarea>
+    <button id="att" class="ib" type="button" aria-label="إرسال صورة"><svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></button>
+    <input id="file" type="file" accept="image/*" hidden>
+    <div id="recbar"><span class="dot"></span><span id="rt">0:00</span><button id="rc" type="button">إلغاء</button></div>
+    <button id="act" type="button" aria-label="إرسال أو تسجيل رسالة صوتية">
+      <svg class="mic" viewBox="0 0 24 24"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg>
+      <svg class="snd" viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+    </button>
+  </div>
+</div>
+
+<div id="menu" hidden><button id="rep" type="button" aria-label="رد"><svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg></button></div>
+<div id="lb" hidden><img alt=""></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getDatabase, ref, push, query, limitToLast, onChildAdded, onChildChanged, onValue, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+/* ============================================================
+   >>> PLACEHOLDER: paste YOUR Firebase web-app config here <<<
+   Setup: 1) Authentication > enable Google
+          2) Realtime Database > create + paste the rules
+          3) Project settings > Your apps > Web (</>) > copy config
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyA7X-byeTCApW2MLq9DuATjfFhWmOuXNz4",
+    authDomain: "friends-chat-abafd" + ".firebaseapp.com",
+  databaseURL: "https://friends-chat-abafd-default-rtdb.firebaseio.com",
+  projectId: "friends-chat-abafd",
+  storageBucket: "friends-chat-abafd.firebasestorage.app",
+  messagingSenderId: "177534728685",
+  appId: "1:177534728685:web:82d4fff3b74048397f4fe4",
+  measurementId: "G-QZBFEGX75Z"
+};
+/* ============================================================ */
+
+const $ = id => document.getElementById(id);
+const loginBtn = $("loginBtn"), errEl = $("err"), box = $("msgs"), empty = $("empty"), inp = $("inp");
+const configured = !firebaseConfig.apiKey.startsWith("YOUR_");
+let auth, db, me = null, stopListening = null, ready = false;
+const rows = new Map();
+let replyTo = null;
+const menu = $("menu"), lb = $("lb"), emo = $("emo"), replybar = $("replybar"), composer = $("form");
+
+if (!configured) {
+  errEl.textContent = "⚠️ افتح الملف وضع إعدادات Firebase الخاصة بك داخل firebaseConfig أولاً.";
+  loginBtn.disabled = true;
+} else {
+  if (location.protocol === "file:") errEl.textContent = "شغّل الصفحة عبر localhost أو استضافة، فتسجيل الدخول لا يعمل عند فتح الملف مباشرة.";
+  const app = initializeApp(firebaseConfig);
+  auth = getAuth(app); auth.languageCode = "ar";
+  db = getDatabase(app);
+  onAuthStateChanged(auth, user => user ? enter(user) : leave());
+}
+
+/* ---------- Helpers ---------- */
+const nameOf = u => u.displayName || (u.email ? u.email.split("@")[0] : "مستخدم");
+const hue = s => Math.abs([...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % 360;
+
+function avatar(name, photo) {            // letter first, photo replaces it once loaded
+  const d = document.createElement("div"); d.className = "av";
+  d.textContent = [...name][0] || "?";
+  if (photo) {
+    const i = new Image(); i.alt = ""; i.referrerPolicy = "no-referrer";
+    i.onload = () => { d.textContent = ""; d.append(i); };
+    i.src = photo;
+  }
+  return d;
+}
+
+function notice(text) {
+  const n = document.createElement("div"); n.className = "sys"; n.textContent = text;
+  box.append(n); box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- Notification sound (generated, no audio file needed) ---------- */
+let ctx;
+function unlockAudio() {
+  try { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch {}
+}
+addEventListener("pointerdown", unlockAudio, { once: true });
+addEventListener("keydown", unlockAudio, { once: true });
+
+function beep() {
+  if (!ctx || ctx.state !== "running") return;
+  const t = ctx.currentTime;
+  [[880, 0], [1175, 0.09]].forEach(([f, d]) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t + d);
+    g.gain.linearRampToValueAtTime(0.07, t + d + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.25);
+    o.connect(g).connect(ctx.destination);
+    o.start(t + d); o.stop(t + d + 0.26);
+  });
+}
+
+/* ---------- Auth ---------- */
+loginBtn.onclick = async () => {
+  unlockAudio(); errEl.textContent = ""; loginBtn.disabled = true;
+  const provider = new GoogleAuthProvider();
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (e) {
+    if (["auth/popup-blocked", "auth/operation-not-supported-in-this-environment"].includes(e.code)) {
+      return signInWithRedirect(auth, provider);
+    }
+    if (!["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(e.code)) {
+      errEl.textContent = "تعذّر تسجيل الدخول (" + (e.code || e.message) + "). تأكد من تفعيل جوجل وإضافة نطاق موقعك في Authorized domains.";
+    }
+  } finally { loginBtn.disabled = false; }
+};
+$("logout").onclick = () => signOut(auth);
+
+function enter(user) {
+  me = user; ready = false;
+  $("login").hidden = true; $("app").hidden = false;
+  $("meName").textContent = nameOf(user);
+  $("meSlot").replaceChildren(avatar(nameOf(user), user.photoURL));
+
+  rows.clear();
+  const q = query(ref(db, "messages"), limitToLast(50));
+  const offAdd = onChildAdded(q, snap => {
+    const m = snap.val();
+    render(snap.key, m, !ready);
+    if (ready && m.uid !== me.uid) beep();
+  }, () => notice("تعذّر تحميل الرسائل. تأكد من نشر قواعد قاعدة البيانات."));
+  const offChg = onChildChanged(q, snap => {      // reactions added/removed
+    const r = rows.get(snap.key);
+    if (r) { r.m.reactions = snap.val().reactions; paintRx(snap.key); }
+  });
+  // The one-time "value" event fires after all existing messages were delivered,
+  // so only messages arriving after it trigger the sound.
+  onValue(q, () => { ready = true; }, { onlyOnce: true });
+  stopListening = () => { offAdd(); offChg(); };
+  inp.focus();
+}
+
+function leave() {
+  if (stopListening) stopListening();
+  stopListening = null; me = null;
+  stopRec(false); closeMenu(); cancelReply(); rows.clear(); emo.hidden = true;
+  box.replaceChildren(empty);
+  $("app").hidden = true; $("login").hidden = false;
+}
+
+/* ---------- Message rendering ---------- */
+const QUICK = ["❤️", "😂", "👍", "😮"];
+const EMOJIS = "😀 😃 😄 😁 😆 😅 😂 🤣 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😜 🤪 😎 🤗 🤔 😐 🙄 😏 😴 😢 😭 😤 😡 🤯 😱 😳 🥺 😬 🤒 🥳 😈 👍 👎 👏 🙌 🙏 💪 👌 ✌️ 🤞 🤝 👋 🤙 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 💯 🔥 ✨ 🎉 🎁 ⭐ ☕ 🍕 🍔 🍟 🍰 🌹 🌙 ☀️ ⚽ 🎮 🎧 📱 💻 🚗 ✈️ 🏠".split(" ");
+const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
+const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+const fmt = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const snip = m => m.type === "image" ? "📷 صورة" : m.type === "audio" ? "🎤 رسالة صوتية" : (m.text || "").slice(0, 80);
+let playing = null, rec = null, menuId = null;
+
+function player(src, dur) {               // custom player: WebM notes often lack duration metadata
+  const w = el("div", "vn"), b = el("button", "vp"), bar = el("div", "vb"), fill = el("i"), t = el("span", "vt", fmt(dur));
+  const a = new Audio(src);
+  b.type = "button"; b.innerHTML = PLAY; b.setAttribute("aria-label", "تشغيل");
+  bar.append(fill); w.append(b, bar, t);
+  a.onplay = () => { b.innerHTML = PAUSE; };
+  a.onpause = () => { b.innerHTML = PLAY; };
+  a.ontimeupdate = () => { fill.style.width = Math.min(100, a.currentTime / (dur || a.duration || 1) * 100) + "%"; t.textContent = fmt(a.currentTime); };
+  a.onended = () => { fill.style.width = "0"; t.textContent = fmt(dur); };
+  b.onclick = () => {
+    if (!a.paused) return a.pause();
+    if (playing && playing !== a) playing.pause();
+    playing = a;
+    a.play().catch(() => notice("تعذّر تشغيل الرسالة الصوتية."));
+  };
+  return w;
+}
+
+function render(id, m, force) {
+  empty.remove();
+  const mine = m.uid === me.uid;
+  const stick = force || mine || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const row = el("div", "row " + (mine ? "me" : "other")), bub = el("div", "bub");
+  const nm = el("div", "nm", m.name || "مستخدم");
+  nm.style.color = mine ? "#7fe0c8" : `hsl(${hue(m.uid || "")} 70% 72%)`;
+  bub.append(nm);
+  if (m.replyTo) {
+    const q = el("div", "quote");
+    q.append(el("b", null, m.replyTo.name), el("span", null, m.replyTo.text));
+    q.onclick = () => jump(m.replyTo.id);
+    bub.append(q);
+  }
+  if (m.type === "image" && m.img) {
+    const i = new Image(); i.className = "pic"; i.alt = "صورة"; i.src = m.img;
+    i.onclick = () => { lb.firstElementChild.src = m.img; lb.hidden = false; };
+    i.onload = () => { if (stick) box.scrollTop = box.scrollHeight; };
+    bub.append(i);
+  }
+  if (m.type === "audio" && m.audio) bub.append(player(m.audio, m.dur || 0));
+  if (m.text) { const tx = el("div", "tx", m.text); tx.dir = "auto"; bub.append(tx); }
+  const tm = el("div", "tm", m.ts ? new Date(m.ts).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : "");
+  const rx = el("div", "rx");
+  bub.append(tm, rx);
+  row.append(avatar(m.name || "؟", m.photo), bub);
+  box.append(row);
+  if (stick) box.scrollTop = box.scrollHeight;
+  rows.set(id, { row, rx, m });
+  paintRx(id);
+  bub.onclick = e => {                      // tap a bubble: quick reactions + reply
+    if (e.target.closest("button,img,.quote")) return;
+    menuId === id && !menu.hidden ? closeMenu() : openMenu(id, bub);
+  };
+  bub.ondblclick = () => { closeMenu(); react(id, QUICK[0]); };
+}
+
+function jump(id) {
+  const r = rows.get(id); if (!r) return;
+  r.row.scrollIntoView({ block: "center", behavior: "smooth" });
+  r.row.classList.add("flash"); setTimeout(() => r.row.classList.remove("flash"), 1200);
+}
+
+/* ---------- Reactions ---------- */
+function paintRx(id) {
+  const r = rows.get(id); if (!r) return;
+  const all = r.m.reactions || {}, counts = {};
+  Object.values(all).forEach(e => { counts[e] = (counts[e] || 0) + 1; });
+  r.rx.replaceChildren(...Object.entries(counts).map(([e, n]) => {
+    const c = el("button", "chip" + (all[me.uid] === e ? " on" : ""), n > 1 ? e + " " + n : e);
+    c.type = "button"; c.onclick = () => react(id, e);
+    return c;
+  }));
+}
+
+function react(id, emoji) {                 // same emoji again removes your reaction
+  const cur = (rows.get(id)?.m.reactions || {})[me.uid];
+  set(ref(db, `messages/${id}/reactions/${me.uid}`), cur === emoji ? null : emoji)
+    .catch(() => notice("تعذّر إرسال التفاعل. راجع قواعد قاعدة البيانات."));
+}
+
+QUICK.forEach(e => { const b = el("button", null, e); b.type = "button"; menu.insertBefore(b, $("rep")); });
+menu.onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  b.id === "rep" ? startReply(menuId) : react(menuId, b.textContent);
+  closeMenu();
+};
+function openMenu(id, bub) {
+  menuId = id; menu.hidden = false;
+  const r = bub.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.top = (r.top - h - 6 < 64 ? r.bottom + 6 : r.top - h - 6) + "px";
+  menu.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + "px";
+}
+function closeMenu() { menu.hidden = true; menuId = null; }
+document.addEventListener("click", e => { if (!menu.contains(e.target) && !e.target.closest(".bub")) closeMenu(); });
+box.addEventListener("scroll", closeMenu, { passive: true });
+
+/* ---------- Replies ---------- */
+function startReply(id) {
+  const r = rows.get(id); if (!r) return;
+  replyTo = { id, name: r.m.name || "مستخدم", text: snip(r.m) };
+  $("rpName").textContent = replyTo.name; $("rpTxt").textContent = replyTo.text;
+  replybar.hidden = false; inp.focus();
+}
+function cancelReply() { replyTo = null; replybar.hidden = true; }
+$("rpX").onclick = cancelReply;
+
+/* ---------- Sending ---------- */
+async function post(extra) {
+  const msg = { uid: me.uid, name: nameOf(me), photo: me.photoURL || "", ts: serverTimestamp(), ...extra };
+  if (replyTo) { msg.replyTo = replyTo; cancelReply(); }
+  try { await push(ref(db, "messages"), msg); }
+  catch { notice("تعذّر إرسال الرسالة. راجع قواعد قاعدة البيانات."); }
+}
+
+function sendText() {
+  const text = inp.value.trim();
+  if (!text || !me) return;
+  inp.value = ""; fit(); emo.hidden = true;
+  post({ type: "text", text: text.slice(0, 1000) });
+}
+
+const fit = () => {
+  inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 120) + "px";
+  composer.classList.toggle("has-text", !!inp.value.trim());   // send button <-> mic button
+};
+inp.addEventListener("input", fit);
+inp.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); }
+});
+$("act").onclick = () => rec ? stopRec(true) : inp.value.trim() ? sendText() : startRec();
+
+/* ---------- Emoji picker ---------- */
+EMOJIS.forEach(e => { const b = el("button", null, e); b.type = "button"; emo.append(b); });
+$("emoBtn").onclick = () => { emo.hidden = !emo.hidden; };
+emo.onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  inp.setRangeText(b.textContent, inp.selectionStart, inp.selectionEnd, "end");
+  fit();
+  if (matchMedia("(hover:hover)").matches) inp.focus();
+};
+
+/* ---------- Image sharing: canvas resize (max 600px wide) -> JPEG 0.6 -> Base64 ---------- */
+$("att").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f || !me) return;
+  if (!f.type.startsWith("image/")) return notice("اختر ملف صورة.");
+  try {
+    const bmp = await createImageBitmap(f);
+    const s = Math.min(1, 600 / bmp.width), c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);   // JPEG has no transparency
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    const url = c.toDataURL("image/jpeg", 0.6);
+    if (url.length > 390000) return notice("الصورة كبيرة جداً. جرّب صورة أصغر.");
+    post({ type: "image", img: url });
+  } catch { notice("تعذّرت قراءة الصورة."); }
+};
+
+/* ---------- Voice notes: MediaRecorder (max 15 s) -> Base64 ---------- */
+async function startRec() {
+  if (!navigator.mediaDevices || !window.MediaRecorder) return notice("متصفحك لا يدعم تسجيل الصوت.");
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { return notice("اسمح باستخدام الميكروفون لتسجيل رسالة صوتية."); }
+  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t));
+  const mr = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), audioBitsPerSecond: 32000 });
+  const r = rec = { mr, chunks: [], t0: Date.now(), send: false };
+  mr.ondataavailable = e => { if (e.data.size) r.chunks.push(e.data); };
+  mr.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    clearInterval(r.tick); clearTimeout(r.cap);
+    composer.classList.remove("rec"); rec = null;
+    const dur = Math.round((Date.now() - r.t0) / 1000);
+    if (!r.send || dur < 1) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      if (fr.result.length > 550000) return notice("التسجيل كبير جداً.");
+      post({ type: "audio", audio: fr.result, dur: Math.min(dur, 15) });
+    };
+    fr.readAsDataURL(new Blob(r.chunks, { type: mr.mimeType }));
+  };
+  mr.start();
+  composer.classList.add("rec"); $("rt").textContent = "0:00";
+  r.tick = setInterval(() => { $("rt").textContent = fmt((Date.now() - r.t0) / 1000); }, 250);
+  r.cap = setTimeout(() => stopRec(true), 15000);
+}
+function stopRec(send) {
+  if (!rec || rec.mr.state !== "recording") return;
+  rec.send = send; rec.mr.stop();
+}
+$("rc").onclick = () => stopRec(false);
+
+/* ---------- Lightbox + Escape ---------- */
+lb.onclick = () => { lb.hidden = true; };
+addEventListener("keydown", e => { if (e.key === "Escape") { closeMenu(); lb.hidden = true; emo.hidden = true; } });
+</script>
+</body>
+</html>
