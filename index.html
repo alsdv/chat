@@ -9,12 +9,20 @@
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script>
   window.OneSignalDeferred = window.OneSignalDeferred || [];
+  window.OneSignalClient = null;
+  window.OneSignalInitError = null;
   OneSignalDeferred.push(async function(OneSignal) {
-    await OneSignal.init({
-      appId: "bc7ad1e6-0610-4666-b083-d11250394d00",
-      serviceWorkerParam: { scope: "/chat/" },
-      serviceWorkerPath: "/chat/OneSignalSDKWorker.js",
-    });
+    try {
+      await OneSignal.init({
+        appId: "bc7ad1e6-0610-4666-b083-d11250394d00",
+        serviceWorkerParam: { scope: "/chat/" },
+        serviceWorkerPath: "chat/OneSignalSDKWorker.js",
+      });
+      window.OneSignalClient = OneSignal;
+    } catch (error) {
+      window.OneSignalInitError = error;
+      console.error("OneSignal initialization failed", error);
+    }
   });
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -196,6 +204,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
     <div class="sp"></div>
     <span id="meName"></span>
     <div id="meSlot"></div>
+    <button id="notifyBtn" class="obtn" type="button">🔔 تفعيل الإشعارات</button>
     <button id="ownerBtn" class="obtn" type="button" hidden>👑 لوحة الأونر</button>
     <button id="logout" type="button">تسجيل الخروج</button>
   </header>
@@ -317,6 +326,32 @@ const rows = new Map();
 let replyTo = null;
 let ownerUid = null, usersMap = {}, settings = {}, emails = {}, offMsgs = null, offEmails = null;
 const menu = $("menu"), lb = $("lb"), emo = $("emo"), replybar = $("replybar"), composer = $("form"), panel = $("panel");
+
+$("notifyBtn").onclick = async () => {
+  if (!("Notification" in window)) {
+    notice("هذا المتصفح لا يدعم إشعارات الويب.");
+    return;
+  }
+  if (Notification.permission === "denied") {
+    notice("الإشعارات محظورة. اسمح بها من إعدادات الموقع في المتصفح.");
+    return;
+  }
+  const OneSignal = window.OneSignalClient;
+  if (!OneSignal) {
+    console.error("OneSignal initialization failed", window.OneSignalInitError);
+    notice("تعذّر تهيئة خدمة الإشعارات. أعد تحميل الصفحة.");
+    return;
+  }
+  try {
+    await OneSignal.User.PushSubscription.optIn();
+    notice(OneSignal.User.PushSubscription.optedIn
+      ? "تم تفعيل الإشعارات لهذا المتصفح."
+      : "لم يكتمل الاشتراك في الإشعارات.");
+  } catch (error) {
+    console.error("OneSignal subscription failed", error);
+    notice("تعذّر تفعيل الإشعارات. تحقق من اتصالك وصلاحيات المتصفح.");
+  }
+};
 
 if (!configured) {
   errEl.textContent = "⚠️ افتح الملف وضع إعدادات Firebase الخاصة بك داخل firebaseConfig أولاً.";
