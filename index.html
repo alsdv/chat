@@ -165,6 +165,11 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 @keyframes shake{10%,90%{transform:translate3d(-3px,0,0)}20%,80%{transform:translate3d(5px,0,0)}30%,50%,70%{transform:translate3d(-7px,0,0)}40%,60%{transform:translate3d(7px,0,0)}}
 .cf{position:fixed;top:-12px;width:10px;height:10px;z-index:85;pointer-events:none;border-radius:2px;animation:fall 3s linear forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:0}}
+/* Private message & Admin perms */
+.bub.priv{border:1px solid #ffd54a88;background:linear-gradient(135deg,#2a2208,#1c1808)}
+.priv-tag{font-size:.72rem;color:#ffd54a;margin-bottom:3px;font-weight:700}
+.perm-grid{display:flex;flex-direction:column;gap:8px;text-align:right;font-size:.9rem}
+.perm-grid label{display:flex;align-items:center;gap:8px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -226,10 +231,12 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 <div id="panel" hidden>
   <div id="sheet" role="dialog" aria-label="لوحة الأونر">
     <div class="ph"><b>👑 لوحة الأونر</b><button id="pClose" class="ib" type="button" aria-label="إغلاق">✕</button></div>
-        <div class="pc">
+          <div class="pc">
       <button id="lockBtn" type="button"></button>
       <button id="slowBtn" type="button">🐢 التباطؤ: إيقاف</button>
       <button id="annBtn" type="button">📢 إعلان عام</button>
+      <button id="myNameBtn" type="button">✏️ تغيير اسمي</button>
+      <button id="anonBtn" type="button">🎭 وضع مجهول: إيقاف</button>
       <button id="ghostBtn" type="button">👻 رسالة تخفي</button>
       <button id="fxConfetti" type="button">🎉 احتفال للكل</button>
       <button id="fxQuake" type="button">🫨 زلزال للكل</button>
@@ -254,6 +261,19 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
   </div>
 </div>
 <div id="bd" hidden>
+  <div id="permModal" hidden style="position:fixed;inset:0;z-index:55;background:#000b;display:grid;place-items:center;padding:16px">
+  <div class="bdbox">
+    <b id="permTitle">صلاحيات الأدمن</b>
+    <div class="perm-grid">
+      <label><input type="checkbox" id="pDel"> حذف رسائل الأعضاء</label>
+      <label><input type="checkbox" id="pPin"> تثبيت وإلغاء تثبيت الرسائل</label>
+      <label><input type="checkbox" id="pLock"> قفل وفتح الدردشة</label>
+      <label><input type="checkbox" id="pAnn"> إرسال وحذف الإعلانات</label>
+      <label><input type="checkbox" id="pMute"> كتم الأعضاء</label>
+    </div>
+    <div class="bdrow"><button id="permSave" type="button">حفظ الصلاحيات</button><button id="permX" type="button">إلغاء</button></div>
+  </div>
+</div>
   <div class="bdbox">
     <b id="bdTitle"></b>
     <input id="bdIn" maxlength="20" placeholder="نص الشارة (مثل VIP)" aria-label="نص الشارة">
@@ -417,12 +437,18 @@ function player(src, dur) {               // custom player: WebM notes often lac
 }
 
 function render(id, m, force, prev) {
+    if (m.toUid && m.toUid !== me.uid && m.uid !== me.uid && !isOwner()) return false;
   empty.remove();
   const mine = m.uid === me.uid;
   const stick = force || mine || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
   const row = el("div", "row " + (mine ? "me" : "other")), bub = el("div", "bub");
   const nm = el("div", "nm");
   nm.style.color = mine ? "#7fe0c8" : `hsl(${hue(m.uid || "")} 70% 72%)`;
+    if (m.toUid) {
+    bub.classList.add("priv");
+    const targetName = (usersMap[m.toUid] || {}).customName || (usersMap[m.toUid] || {}).name || "عضو";
+    bub.append(el("div", "priv-tag", `🔒 رسالة خاصة سرية ${m.toUid === me.uid ? "لك من الإدارة" : "إلى " + targetName}`));
+  }
   bub.append(nm);
   if (m.replyTo) {
     const q = el("div", "quote");
@@ -489,7 +515,7 @@ menu.onclick = e => {
 };
 function openMenu(id, bub) {
   menuId = id; menu.hidden = false;
-  $("pinB").hidden = !isStaff(); $("delB").hidden = !(isStaff() || rows.get(id).m.uid === me.uid);
+    $("pinB").hidden = !hasPerm("pin"); $("delB").hidden = !(hasPerm("del") || rows.get(id).m.uid === me.uid);
   const r = bub.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
   menu.style.top = (r.top - h - 6 < 64 ? r.bottom + 6 : r.top - h - 6) + "px";
   menu.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + "px";
@@ -510,18 +536,27 @@ $("rpX").onclick = cancelReply;
 
 /* ---------- Sending ---------- */
 let lastSentAt = 0;
-async function post(extra, customSender = null) {
+  async function post(extra, customSender = null) {
   if (composer.hidden && !customSender) return;
   const slowSec = settings.slowMode || 0;
   if (!customSender && !isStaff() && slowSec > 0) {
     const left = Math.ceil((lastSentAt + slowSec * 1000 - Date.now()) / 1000);
     if (left > 0) return notice(`⏳ وضع التباطؤ مفعل: انتظر ${left} ثانية.`);
   }
-  const myCustomName = (usersMap[me.uid] || {}).customName;
+   const my = usersMap[me.uid] || {};
+  const isAnon = isOwner() && my.anonName;
   const msg = customSender ? {
-    uid: "system_" + Date.now(), name: customSender.name, photo: "", ts: serverTimestamp(), ...extra
+    uid: customSender.uid || ("system_" + Date.now()),
+    name: customSender.name,
+    photo: customSender.photo || "",
+    ts: serverTimestamp(),
+    ...extra
   } : {
-    uid: me.uid, name: myCustomName || nameOf(me), photo: me.photoURL || "", ts: serverTimestamp(), ...extra
+    uid: isAnon ? "anon_" + me.uid : me.uid,
+    name: isAnon ? my.anonName : (my.customName || nameOf(me)),
+    photo: isAnon ? "" : (me.photoURL || ""),
+    ts: serverTimestamp(),
+    ...extra
   };
   if (replyTo && !customSender) { msg.replyTo = replyTo; cancelReply(); }
   try {
@@ -532,6 +567,7 @@ async function post(extra, customSender = null) {
 /* ---------- Owner & admin system ---------- */
 const isOwner = () => !!me && ownerUid === me.uid;
 const isStaff = () => !!me && (isOwner() || (usersMap[me.uid] || {}).role === "admin");
+const hasPerm = p => isOwner() || ((usersMap[me?.uid] || {}).role === "admin" && !!(usersMap[me?.uid]?.perms || {})[p]);
 const fail = () => alert("تعذّر تنفيذ الإجراء. تأكد من نشر قواعد قاعدة البيانات الجديدة.");
 const flag = (uid, key, val) => set(ref(db, `users/${uid}/${key}`), val).catch(fail);
 const rulesErr = () => notice("تعذّر تحميل بيانات الإدارة. انشر قواعد قاعدة البيانات الجديدة.");
@@ -599,6 +635,7 @@ function triggerLocalFx(fx) {
       document.body.append(c); setTimeout(() => c.remove(), 4000);
     }
   } else if (fx.type === "alert") {
+    if (isOwner()) return;
     $("alertTxt").textContent = fx.text || ""; $("alertModal").hidden = false; beep();
   }
 }
@@ -621,7 +658,7 @@ function applyState() {
   // Announcement & Effects
   $("annbar").hidden = !settings.announcement;
   if (settings.announcement) $("annTxt").textContent = "📢 " + settings.announcement;
-  $("annX").hidden = !isStaff();
+  $("annX").hidden = !hasPerm("ann");
   triggerLocalFx(settings.fx);
 
   // Mute & Lock check (supports timed mute)
@@ -688,7 +725,7 @@ function paintPin() {
   $("pinbar").hidden = !p;
   if (!p) return;
   $("pinName").textContent = p.name; $("pinTxt").textContent = p.text;
-  $("unpin").hidden = !isStaff();
+  $("unpin").hidden = !hasPerm("pin");
 }
 $("pinMain").onclick = () => { if (settings.pinned) jump(settings.pinned.id); };
 $("unpin").onclick = () => remove(ref(db, "settings/pinned")).catch(fail);
@@ -729,11 +766,24 @@ $("clearBtn").onclick = () => {
   if (!confirm("حذف كل الرسائل نهائياً؟ لا يمكن التراجع عن هذا الإجراء.")) return;
   remove(ref(db, "messages")).then(() => remove(ref(db, "settings/pinned"))).catch(fail);
 };
+$("myNameBtn").onclick = () => {
+  const cur = (usersMap[me.uid] || {}).customName || nameOf(me);
+  const n = prompt("اكتب اسمك الجديد (اتركه فارغاً لإرجاع اسمك الأصلي):", cur);
+  if (n !== null) flag(me.uid, "customName", n.trim() || null);
+};
 
+$("anonBtn").onclick = () => {
+  const cur = (usersMap[me.uid] || {}).anonName;
+  if (cur) return flag(me.uid, "anonName", null);
+  const n = prompt("اكتب الاسم المستعار للوضع المجهول (سيتم إخفاء صورتك وشارتك):", "مجهول 🎭");
+  if (n && n.trim()) flag(me.uid, "anonName", n.trim());
+};
 function renderPanel() {
   if (panel.hidden) return;
   $("lockBtn").textContent = settings.locked ? "🔓 فتح الدردشة" : "🔒 قفل الدردشة";
   $("slowBtn").textContent = `🐢 التباطؤ: ${settings.slowMode ? settings.slowMode + "ث" : "إيقاف"}`;
+    const myAnon = (usersMap[me.uid] || {}).anonName;
+  $("anonBtn").textContent = myAnon ? `🎭 وضع مجهول: ${myAnon}` : "🎭 وضع مجهول: إيقاف";
   const f = $("usearch").value.trim().toLowerCase();
   const list = Object.entries(usersMap)
     .filter(([id, u]) => !f || (u.name || "").toLowerCase().includes(f) || (u.customName || "").toLowerCase().includes(f) || (emails[id] || "").toLowerCase().includes(f))
@@ -751,6 +801,21 @@ function renderPanel() {
       [
         [u.role === "admin" ? "إزالة الأدمن" : "ترقية لأدمن", () => flag(id, "role", u.role === "admin" ? null : "admin")],
         ["🏷️ شارة", () => openBadge(id)],
+                ...(u.role === "admin" ? [["⚙️ صلاحيات", () => openPerms(id)]] : []),
+        ["🎭 انتحال شخصيته", () => {
+          const txt = prompt(`اكتب الرسالة التي ستُرسل وكأنها من (${u.customName || u.name}):`);
+          if (txt && txt.trim()) {
+            post({ type: "text", text: txt.trim() }, { uid: id, name: u.customName || u.name, photo: u.photo || "" });
+            panel.hidden = true;
+          }
+        }],
+        ["💌 رسالة خاصة", () => {
+          const txt = prompt(`اكتب رسالة خاصة سرية لـ (${u.customName || u.name}) لن يراها غيره:`);
+          if (txt && txt.trim()) {
+            post({ type: "text", text: txt.trim(), toUid: id });
+            panel.hidden = true;
+          }
+        }],
         ["✏️ تغيير الاسم", () => {
           const n = prompt("اكتب الاسم الجديد للعضو (اتركه فارغاً لإرجاع اسمه الأصلي):", u.customName || u.name || "");
           if (n !== null) flag(id, "customName", n.trim() || null);
@@ -871,5 +936,28 @@ function stopRec(send) {
   if (rec.state !== "inactive") rec.stop();
   rec = null;
 }
+let permUid = null;
+function openPerms(id) {
+  permUid = id;
+  const p = (usersMap[id] || {}).perms || {};
+  $("permTitle").textContent = "صلاحيات " + ((usersMap[id] || {}).name || "الأدمن");
+  $("pDel").checked = !!p.del;
+  $("pPin").checked = !!p.pin;
+  $("pLock").checked = !!p.lock;
+  $("pAnn").checked = !!p.ann;
+  $("pMute").checked = !!p.mute;
+  $("permModal").hidden = false;
+}
+$("permSave").onclick = () => {
+  flag(permUid, "perms", {
+    del: $("pDel").checked,
+    pin: $("pPin").checked,
+    lock: $("pLock").checked,
+    ann: $("pAnn").checked,
+    mute: $("pMute").checked
+  });
+  $("permModal").hidden = true;
+};
+$("permX").onclick = () => { $("permModal").hidden = true; };
   </script>
 </html>
