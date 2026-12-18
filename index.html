@@ -157,6 +157,14 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 #bdQuick,.bdrow{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:520px){.gicon{display:none}#logout,.obtn{padding:6px 10px;font-size:.76rem}}
 @media(prefers-reduced-motion:reduce){.bdg.owner{animation:none}}
+
+/* God Mode Styles */
+#annbar{background:linear-gradient(90deg,#3a2c00,#6e5300,#3a2c00);color:#ffe27a;padding:8px 14px;font-size:.88rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #ffd54a55}
+#freezeScreen,#alertModal{position:fixed;inset:0;z-index:90;background:#060b0ef2;backdrop-filter:blur(8px);display:grid;place-items:center;padding:24px;text-align:center}
+.quake{animation:shake .4s cubic-bezier(.36,.07,.19,.97) both 4}
+@keyframes shake{10%,90%{transform:translate3d(-3px,0,0)}20%,80%{transform:translate3d(5px,0,0)}30%,50%,70%{transform:translate3d(-7px,0,0)}40%,60%{transform:translate3d(7px,0,0)}}
+.cf{position:fixed;top:-12px;width:10px;height:10px;z-index:85;pointer-events:none;border-radius:2px;animation:fall 3s linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:0}}
 </style>
 </head>
 <body>
@@ -186,6 +194,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
     <button id="ownerBtn" class="obtn" type="button" hidden>👑 لوحة الأونر</button>
     <button id="logout" type="button">تسجيل الخروج</button>
   </header>
+    <div id="annbar" hidden><span id="annTxt"></span><button id="annX" type="button" hidden>✕</button></div>
   <div id="pinbar" hidden><button id="pinMain" type="button"><span aria-hidden="true">📌</span><span class="pt"><b id="pinName"></b><span id="pinTxt"></span></span></button><button id="unpin" class="ib" type="button" aria-label="إلغاء التثبيت" hidden>✕</button></div>
   <div id="msgs" aria-live="polite"><div id="empty" class="sys">لا توجد رسائل بعد. اكتب أول رسالة 👋</div></div>
   <div id="lockbar" class="sys" hidden></div>
@@ -217,9 +226,31 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 <div id="panel" hidden>
   <div id="sheet" role="dialog" aria-label="لوحة الأونر">
     <div class="ph"><b>👑 لوحة الأونر</b><button id="pClose" class="ib" type="button" aria-label="إغلاق">✕</button></div>
-    <div class="pc"><button id="lockBtn" type="button"></button><button id="clearBtn" class="danger" type="button">🗑️ مسح كل الرسائل</button></div>
+        <div class="pc">
+      <button id="lockBtn" type="button"></button>
+      <button id="slowBtn" type="button">🐢 التباطؤ: إيقاف</button>
+      <button id="annBtn" type="button">📢 إعلان عام</button>
+      <button id="ghostBtn" type="button">👻 رسالة تخفي</button>
+      <button id="fxConfetti" type="button">🎉 احتفال للكل</button>
+      <button id="fxQuake" type="button">🫨 زلزال للكل</button>
+      <button id="fxAlert" type="button">🚨 إنذار للكل</button>
+      <button id="clearBtn" class="danger" type="button">🗑️ مسح الكل</button>
+    </div>
     <input id="usearch" type="search" placeholder="ابحث بالاسم أو البريد" aria-label="بحث">
     <div id="ulist"></div>
+  </div>
+</div>
+<div id="freezeScreen" hidden>
+  <div class="card">
+    <h1 style="color:#7fe0c8">🧊 تم تجميد شاشتك</h1>
+    <p>قام الأونر بتجميد حسابك مؤقتاً. انتظر حتى يتم فك التجميد.</p>
+  </div>
+</div>
+<div id="alertModal" hidden>
+  <div class="card" style="border:2px solid #ffd54a">
+    <h1 style="color:#ffe27a">🚨 تنبيه من الإدارة</h1>
+    <p id="alertTxt" style="color:#fff;font-size:1.1rem"></p>
+    <button class="gbtn" onclick="document.getElementById('alertModal').hidden=true">حسناً</button>
   </div>
 </div>
 <div id="bd" hidden>
@@ -478,190 +509,90 @@ function cancelReply() { replyTo = null; replybar.hidden = true; }
 $("rpX").onclick = cancelReply;
 
 /* ---------- Sending ---------- */
-async function post(extra) {
-  if (composer.hidden) return;
-  const msg = { uid: me.uid, name: nameOf(me), photo: me.photoURL || "", ts: serverTimestamp(), ...extra };
-  if (replyTo) { msg.replyTo = replyTo; cancelReply(); }
-    try {
-    await push(ref(db, "messages"), msg);
-    const apiUrl = "https://api." + "onesignal.com" + "/notifications";
-    const siteUrl = "https://alsdv." + "github.io" + "/chat/";
-         fetch(apiUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Key os_v2_app_xr5ndzqgcbdgnmed2ejfaoknabev7k523vveujf4kqkrxanorh3iuqkektfb46xsqfif3vqn1dhhfwympp7pzzlnkct64x7tjc"
-        },
-        body: JSON.stringify({
-          app_id: "bc7ad1e6-0610-4666-b083-d11250394d00",
-          included_segments: ["Total Subscriptions"],
-          url: siteUrl,
-          headings: { en: msg.name, ar: msg.name },
-          contents: { en: msg.text || "رسالة جديدة", ar: msg.text || "رسالة جديدة" }
-        })
-      });
-    }
-    catch { notice("تعذّر إرسال الرسالة. راجع قواعد قاعدة البيانات"); }
+let lastSentAt = 0;
+async function post(extra, customSender = null) {
+  if (composer.hidden && !customSender) return;
+  const slowSec = settings.slowMode || 0;
+  if (!customSender && !isStaff() && slowSec > 0) {
+    const left = Math.ceil((lastSentAt + slowSec * 1000 - Date.now()) / 1000);
+    if (left > 0) return notice(`⏳ وضع التباطؤ مفعل: انتظر ${left} ثانية.`);
   }
-
-function sendText() {
-  const text = inp.value.trim();
-  if (!text || !me) return;
-  inp.value = ""; fit(); emo.hidden = true;
-  post({ type: "text", text: text.slice(0, 1000) });
-}
-
-const fit = () => {
-  inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 120) + "px";
-  composer.classList.toggle("has-text", !!inp.value.trim());   // send button <-> mic button
-};
-inp.addEventListener("input", fit);
-inp.addEventListener("keydown", e => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); }
-});
-$("act").onclick = () => rec ? stopRec(true) : inp.value.trim() ? sendText() : startRec();
-
-/* ---------- Emoji picker ---------- */
-EMOJIS.forEach(e => { const b = el("button", null, e); b.type = "button"; emo.append(b); });
-$("emoBtn").onclick = () => { emo.hidden = !emo.hidden; };
-emo.onclick = e => {
-  const b = e.target.closest("button"); if (!b) return;
-  inp.setRangeText(b.textContent, inp.selectionStart, inp.selectionEnd, "end");
-  fit();
-  if (matchMedia("(hover:hover)").matches) inp.focus();
-};
-
-/* ---------- Image sharing: canvas resize (max 600px wide) -> JPEG 0.6 -> Base64 ---------- */
-$("att").onclick = () => $("file").click();
-$("file").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = "";
-  if (!f || !me) return;
-  if (!f.type.startsWith("image/")) return notice("اختر ملف صورة.");
+  const myCustomName = (usersMap[me.uid] || {}).customName;
+  const msg = customSender ? {
+    uid: "system_" + Date.now(), name: customSender.name, photo: "", ts: serverTimestamp(), ...extra
+  } : {
+    uid: me.uid, name: myCustomName || nameOf(me), photo: me.photoURL || "", ts: serverTimestamp(), ...extra
+  };
+  if (replyTo && !customSender) { msg.replyTo = replyTo; cancelReply(); }
   try {
-    const bmp = await createImageBitmap(f);
-    const s = Math.min(1, 600 / bmp.width), c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-    const g = c.getContext("2d");
-    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);   // JPEG has no transparency
-    g.drawImage(bmp, 0, 0, c.width, c.height);
-    const url = c.toDataURL("image/jpeg", 0.6);
-    if (url.length > 390000) return notice("الصورة كبيرة جداً. جرّب صورة أصغر.");
-    post({ type: "image", img: url });
-  } catch { notice("تعذّرت قراءة الصورة."); }
-};
-
-/* ---------- Voice notes: MediaRecorder (max 15 s) -> Base64 ---------- */
-async function startRec() {
-  if (!navigator.mediaDevices || !window.MediaRecorder) return notice("متصفحك لا يدعم تسجيل الصوت.");
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch { return notice("اسمح باستخدام الميكروفون لتسجيل رسالة صوتية."); }
-  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t));
-  const mr = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), audioBitsPerSecond: 32000 });
-  const r = rec = { mr, chunks: [], t0: Date.now(), send: false };
-  mr.ondataavailable = e => { if (e.data.size) r.chunks.push(e.data); };
-  mr.onstop = () => {
-    stream.getTracks().forEach(t => t.stop());
-    clearInterval(r.tick); clearTimeout(r.cap);
-    composer.classList.remove("rec"); rec = null;
-    const dur = Math.round((Date.now() - r.t0) / 1000);
-    if (!r.send || dur < 1) return;
-    const fr = new FileReader();
-    fr.onload = () => {
-      if (fr.result.length > 550000) return notice("التسجيل كبير جداً.");
-      post({ type: "audio", audio: fr.result, dur: Math.min(dur, 15) });
-    };
-    fr.readAsDataURL(new Blob(r.chunks, { type: mr.mimeType }));
-  };
-  mr.start();
-  composer.classList.add("rec"); $("rt").textContent = "0:00";
-  r.tick = setInterval(() => { $("rt").textContent = fmt((Date.now() - r.t0) / 1000); }, 250);
-  r.cap = setTimeout(() => stopRec(true), 15000);
+    await push(ref(db, "messages"), msg);
+    if (!customSender) lastSentAt = Date.now();
+  } catch { notice("تعذّر إرسال الرسالة. راجع قواعد قاعدة البيانات"); }
 }
-function stopRec(send) {
-  if (!rec || rec.mr.state !== "recording") return;
-  rec.send = send; rec.mr.stop();
-}
-$("rc").onclick = () => stopRec(false);
-
-/* ---------- Lightbox + Escape ---------- */
-lb.onclick = () => { lb.hidden = true; };
-addEventListener("keydown", e => { if (e.key === "Escape") { closeMenu(); lb.hidden = true; emo.hidden = true; } });
-
-/* ---------- Owner & admin system ---------- */
-const isOwner = () => !!me && ownerUid === me.uid;
-const isStaff = () => !!me && (isOwner() || (usersMap[me.uid] || {}).role === "admin");
-const fail = () => alert("تعذّر تنفيذ الإجراء. تأكد من نشر قواعد قاعدة البيانات الجديدة.");
-const flag = (uid, key, val) => set(ref(db, `users/${uid}/${key}`), val).catch(fail);
-const rulesErr = () => notice("تعذّر تحميل بيانات الإدارة. انشر قواعد قاعدة البيانات الجديدة.");
-
-function registerMe(u) {                    // every user who enters appears in the owner panel
-  update(ref(db, "users/" + u.uid), { name: nameOf(u).slice(0, 100), photo: u.photoURL || "", seen: serverTimestamp() }).catch(() => {});
-  if (u.email) set(ref(db, "emails/" + u.uid), u.email).catch(() => {});   // readable by the Owner only
+let lastFxTs = Date.now(), muteTimer = null;
+function triggerLocalFx(fx) {
+  if (!fx || !fx.ts || fx.ts <= lastFxTs) return;
+  lastFxTs = fx.ts;
+  if (fx.type === "quake") {
+    document.body.classList.remove("quake"); void document.body.offsetWidth;
+    document.body.classList.add("quake"); beep();
+  } else if (fx.type === "confetti") {
+    for (let i = 0; i < 45; i++) {
+      const c = el("div", "cf");
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.background = `hsl(${Math.random() * 360} 90% 60%)`;
+      c.style.animationDuration = (2 + Math.random() * 2) + "s";
+      document.body.append(c); setTimeout(() => c.remove(), 4000);
+    }
+  } else if (fx.type === "alert") {
+    $("alertTxt").textContent = fx.text || ""; $("alertModal").hidden = false; beep();
+  }
 }
 
-function watchAll() {
-  const offs = [
-    onValue(ref(db, "owner"), s => {
-      ownerUid = s.val();
-      if (!ownerUid && me && me.emailVerified && (me.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase())
-        set(ref(db, "owner"), me.uid).catch(() => {});       // first sign-in of the owner email claims ownership
-      applyState();
-    }, rulesErr),
-    onValue(ref(db, "users"), s => { usersMap = s.val() || {}; applyState(); }, rulesErr),
-    onValue(ref(db, "settings"), s => { settings = s.val() || {}; applyState(); }, rulesErr)
-  ];
-  return () => {
-    offs.forEach(f => f()); stopMessages();
-    if (offEmails) { offEmails(); offEmails = null; }
-    usersMap = {}; settings = {}; emails = {}; ownerUid = null;
-    panel.hidden = true; $("banned").hidden = true; $("pinbar").hidden = true;
-    $("lockbar").hidden = true; $("ownerBtn").hidden = true; composer.hidden = false;
-  };
-}
-
-function startMessages() {
-  if (offMsgs) return;
-  ready = false; rows.clear(); box.replaceChildren(empty);
-  const q = query(ref(db, "messages"), limitToLast(50));
-  const a = onChildAdded(q, (snap, prev) => {
-    const m = snap.val();
-    if (render(snap.key, m, !ready, prev) && ready && m.uid !== me.uid) beep();
-  }, () => notice("تعذّر تحميل الرسائل. تأكد من نشر قواعد قاعدة البيانات."));
-  const c = onChildChanged(q, snap => {     // reactions added/removed
-    const r = rows.get(snap.key);
-    if (r) { r.m.reactions = snap.val().reactions; paintRx(snap.key); }
-  });
-  const d = onChildRemoved(q, snap => {     // deleted by the author, an admin or the owner
-    const r = rows.get(snap.key); if (!r) return;
-    r.row.remove(); rows.delete(snap.key);
-    if (!rows.size) box.append(empty);
-  });
-  // The one-time "value" event fires after all existing messages were delivered,
-  // so only messages arriving after it trigger the sound.
-  onValue(q, () => { ready = true; }, { onlyOnce: true });
-  offMsgs = () => { a(); c(); d(); };
-}
-function stopMessages() { if (offMsgs) { offMsgs(); offMsgs = null; } }
-
-function applyState() {                     // re-evaluates role / mute / ban / lock whenever data changes
+function applyState() {
   if (!me) return;
   const my = usersMap[me.uid] || {}, locked = !!settings.locked;
+  if (my.kickAt && my.kickAt > (window._loginTs || 0)) {
+    set(ref(db, `users/${me.uid}/kickAt`), null);
+    return signOut(auth);
+  }
   $("app").hidden = !!my.banned; $("banned").hidden = !my.banned;
+  $("freezeScreen").hidden = !my.frozen || isOwner();
   if (my.banned) { stopMessages(); return; }
   startMessages();
   if (isOwner() && !offEmails) offEmails = onValue(ref(db, "emails"), s => { emails = s.val() || {}; renderPanel(); }, () => {});
   $("ownerBtn").hidden = !isOwner();
   if (!isOwner()) panel.hidden = true;
-  const off = my.muted ? "🔇 تم كتمك، لا يمكنك إرسال رسائل."
-    : locked && !isStaff() ? "🔒 الدردشة مقفلة، فقط الأونر والأدمن يمكنهم الكتابة." : "";
-  $("lockbar").textContent = off; $("lockbar").hidden = !off; composer.hidden = !!off;
-  if (off) { emo.hidden = true; cancelReply(); stopRec(false); }
-  $("sub").textContent = locked ? "غرفة عامة · 🔒 مقفلة" : "غرفة عامة";
+
+  // Announcement & Effects
+  $("annbar").hidden = !settings.announcement;
+  if (settings.announcement) $("annTxt").textContent = "📢 " + settings.announcement;
+  $("annX").hidden = !isStaff();
+  triggerLocalFx(settings.fx);
+
+  // Mute & Lock check (supports timed mute)
+  clearInterval(muteTimer);
+  const checkLock = () => {
+    const now = Date.now();
+    const isTimedMuted = typeof my.muted === "number" && my.muted > now;
+    if (typeof my.muted === "number" && my.muted <= now) flag(me.uid, "muted", null);
+    const muted = my.muted === true || isTimedMuted;
+    const rem = isTimedMuted ? ` (${Math.ceil((my.muted - now) / 1000)} ثانية)` : "";
+    const off = muted ? `🔇 تم كتمك${rem}، لا يمكنك إرسال رسائل.`
+      : locked && !isStaff() ? "🔒 الدردشة مقفلة، فقط الأونر والأدمن يمكنهم الكتابة." : "";
+    $("lockbar").textContent = off; $("lockbar").hidden = !off; composer.hidden = !!off;
+    if (off) { emo.hidden = true; cancelReply(); stopRec(false); }
+  };
+  checkLock();
+  if (typeof my.muted === "number") muteTimer = setInterval(checkLock, 1000);
+
+  const slowTxt = settings.slowMode ? ` · 🐢 ${settings.slowMode}ث` : "";
+  $("sub").textContent = (locked ? "غرفة عامة · 🔒 مقفلة" : "غرفة عامة") + slowTxt;
   paintPin();
   rows.forEach((_, id) => paintName(id));
   renderPanel();
 }
+window._loginTs = Date.now();
 
 /* ---------- Badges ---------- */
 function tint(b, text) {
@@ -678,10 +609,11 @@ function badges(uid) {
 }
 function paintName(id) {
   const r = rows.get(id); if (!r) return;
-  r.nm.replaceChildren(el("span", null, r.m.name || "مستخدم"), ...badges(r.m.uid));
+  const u = usersMap[r.m.uid] || {};
+  r.nm.replaceChildren(el("span", null, u.customName || r.m.name || "مستخدم"), ...badges(r.m.uid));
 }
 
-/* ---------- Pin / delete (owner + admins) ---------- */
+/* ---------- Pin / delete ---------- */
 const pinB = el("button", null, "📌"), delB = el("button", null, "🗑️");
 pinB.id = "pinB"; delB.id = "delB"; pinB.type = delB.type = "button";
 pinB.setAttribute("aria-label", "تثبيت"); delB.setAttribute("aria-label", "حذف");
@@ -706,8 +638,9 @@ function paintPin() {
 }
 $("pinMain").onclick = () => { if (settings.pinned) jump(settings.pinned.id); };
 $("unpin").onclick = () => remove(ref(db, "settings/pinned")).catch(fail);
+$("annX").onclick = () => remove(ref(db, "settings/announcement")).catch(fail);
 
-/* ---------- Owner panel ---------- */
+/* ---------- God Mode Owner Panel ---------- */
 let bdUid = null;
 $("ownerBtn").onclick = () => { panel.hidden = false; renderPanel(); };
 $("pClose").onclick = () => { panel.hidden = true; };
@@ -715,6 +648,29 @@ panel.onclick = e => { if (e.target === panel) panel.hidden = true; };
 $("usearch").oninput = renderPanel;
 $("bnOut").onclick = () => signOut(auth);
 $("lockBtn").onclick = () => set(ref(db, "settings/locked"), settings.locked ? null : true).catch(fail);
+
+const SLOW_STEPS = [0, 3, 10, 30];
+$("slowBtn").onclick = () => {
+  const cur = settings.slowMode || 0;
+  const next = SLOW_STEPS[(SLOW_STEPS.indexOf(cur) + 1) % SLOW_STEPS.length];
+  set(ref(db, "settings/slowMode"), next || null).catch(fail);
+};
+$("annBtn").onclick = () => {
+  const txt = prompt("اكتب نص الإعلان العام (اتركه فارغاً للإلغاء):", settings.announcement || "");
+  if (txt !== null) set(ref(db, "settings/announcement"), txt.trim() || null).catch(fail);
+};
+$("ghostBtn").onclick = () => {
+  const sender = prompt("اكتب الاسم المستعار (مثلاً: النظام 🤖 أو مجهول):", "النظام 🤖");
+  if (!sender) return;
+  const txt = prompt(`اكتب الرسالة التي ستظهر باسم (${sender}):`);
+  if (txt && txt.trim()) { post({ type: "text", text: txt.trim() }, { name: sender.trim() }); panel.hidden = true; }
+};
+$("fxConfetti").onclick = () => set(ref(db, "settings/fx"), { type: "confetti", ts: Date.now() }).catch(fail);
+$("fxQuake").onclick = () => set(ref(db, "settings/fx"), { type: "quake", ts: Date.now() }).catch(fail);
+$("fxAlert").onclick = () => {
+  const txt = prompt("اكتب رسالة الإنذار المنبثق للجميع:");
+  if (txt && txt.trim()) set(ref(db, "settings/fx"), { type: "alert", text: txt.trim(), ts: Date.now() }).catch(fail);
+};
 $("clearBtn").onclick = () => {
   if (!confirm("حذف كل الرسائل نهائياً؟ لا يمكن التراجع عن هذا الإجراء.")) return;
   remove(ref(db, "messages")).then(() => remove(ref(db, "settings/pinned"))).catch(fail);
@@ -723,25 +679,40 @@ $("clearBtn").onclick = () => {
 function renderPanel() {
   if (panel.hidden) return;
   $("lockBtn").textContent = settings.locked ? "🔓 فتح الدردشة" : "🔒 قفل الدردشة";
+  $("slowBtn").textContent = `🐢 التباطؤ: ${settings.slowMode ? settings.slowMode + "ث" : "إيقاف"}`;
   const f = $("usearch").value.trim().toLowerCase();
   const list = Object.entries(usersMap)
-    .filter(([id, u]) => !f || (u.name || "").toLowerCase().includes(f) || (emails[id] || "").toLowerCase().includes(f))
+    .filter(([id, u]) => !f || (u.name || "").toLowerCase().includes(f) || (u.customName || "").toLowerCase().includes(f) || (emails[id] || "").toLowerCase().includes(f))
     .sort((a, b) => (b[0] === ownerUid) - (a[0] === ownerUid) || (b[1].role === "admin") - (a[1].role === "admin") || (b[1].seen || 0) - (a[1].seen || 0));
   $("ulist").replaceChildren(...list.map(([id, u]) => {
     const row = el("div", "urow"), info = el("div", "uinfo"), top = el("div", "nm");
-    top.append(el("span", null, u.name || "مستخدم"), ...badges(id));
+    top.append(el("span", null, u.customName || u.name || "مستخدم"), ...badges(id));
     if (u.muted) top.append(el("span", "tag", "🔇 مكتوم"));
+    if (u.frozen) top.append(el("span", "tag", "🧊 مجمد"));
     if (u.banned) top.append(el("span", "tag bad", "🚫 محظور"));
     info.append(top, el("div", "sub", emails[id] || ""));
-    row.append(avatar(u.name || "؟", u.photo), info);
+    row.append(avatar(u.customName || u.name || "؟", u.photo), info);
     if (id !== ownerUid) {
       const act = el("div", "uact");
       [
         [u.role === "admin" ? "إزالة الأدمن" : "ترقية لأدمن", () => flag(id, "role", u.role === "admin" ? null : "admin")],
         ["🏷️ شارة", () => openBadge(id)],
-        [u.muted ? "فك الكتم" : "كتم", () => flag(id, "muted", u.muted ? null : true)],
-        [u.banned ? "رفع الحظر" : "حظر / طرد", () => {
-          if (u.banned || confirm("حظر " + (u.name || "هذا المستخدم") + " وطرده من الدردشة؟")) flag(id, "banned", u.banned ? null : true);
+        ["✏️ تغيير الاسم", () => {
+          const n = prompt("اكتب الاسم الجديد للعضو (اتركه فارغاً لإرجاع اسمه الأصلي):", u.customName || u.name || "");
+          if (n !== null) flag(id, "customName", n.trim() || null);
+        }],
+        [u.muted ? "فك الكتم" : "⏱️ كتم", () => {
+          if (u.muted) return flag(id, "muted", null);
+          const m = prompt("اختر مدة الكتم بالدقائق (اكتب 0 للكتم الدائم):", "5");
+          if (m !== null) {
+            const mins = parseInt(m, 10);
+            flag(id, "muted", mins > 0 ? Date.now() + mins * 60000 : true);
+          }
+        }],
+        [u.frozen ? "فك التجميد" : "🧊 تجميد", () => flag(id, "frozen", u.frozen ? null : true)],
+        ["👢 طرد فوري", () => { if (confirm("طرد العضو من الجلسة الحالية فوراً؟")) flag(id, "kickAt", Date.now()); }],
+        [u.banned ? "رفع الحظر" : "🚫 حظر", () => {
+          if (u.banned || confirm("حظر " + (u.name || "هذا المستخدم") + " نهائياً؟")) flag(id, "banned", u.banned ? null : true);
         }, u.banned ? "" : "danger"]
       ].forEach(([t, fn, c]) => { const b = el("button", c || null, t); b.type = "button"; b.onclick = fn; act.append(b); });
       row.append(act);
@@ -764,38 +735,5 @@ function openBadge(id) {
 $("bdSave").onclick = () => { flag(bdUid, "badge", $("bdIn").value.trim().slice(0, 20) || null); $("bd").hidden = true; };
 $("bdDel").onclick = () => { flag(bdUid, "badge", null); $("bd").hidden = true; };
 $("bdX").onclick = () => { $("bd").hidden = true; };
-addEventListener("keydown", e => { if (e.key === "Escape") { $("bd").hidden = true; panel.hidden = true; } });
-</script>
-<button id="notifBtn" onclick="enableNotifs()" style="display:none; position:fixed; bottom:80px; left:15px; z-index:9999; background:#00a884; color:#fff; border:none; padding:10px 15px; border-radius:25px; font-family:inherit; font-weight:bold; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.4);">
-  🔔 تفعيل الإشعارات
-</button>
-
-  <script>
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    OneSignalDeferred.push(function(OneSignal) {
-      const btn = document.getElementById('notifBtn');
-      const updateBtn = () => {
-        if (!btn) return;
-        const isSubscribed = Notification.permission === "granted" && OneSignal.User.PushSubscription.optedIn;
-        btn.style.display = isSubscribed ? "none" : "block";
-      };
-      updateBtn();
-      OneSignal.User.PushSubscription.addEventListener("change", updateBtn);
-    });
-
-    function enableNotifs() {
-      window.OneSignalDeferred.push(async function(OneSignal) {
-        try {
-          await OneSignal.Notifications.requestPermission();
-          await OneSignal.User.PushSubscription.optIn();
-          if (OneSignal.User.PushSubscription.optedIn) {
-            document.getElementById('notifBtn').style.display = 'none';
-            alert("✅ تم تفعيل الإشعارات بنجاح");
-          }
-        } catch (err) {
-          alert("⚠️ تعذّر تفعيل الإشعارات. تأكد من السماح بها من إعدادات المتصفح.");
-        }
-      });
-    }
   </script>
 </html>
