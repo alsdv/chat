@@ -43,6 +43,7 @@ header{display:flex;align-items:center;gap:12px;background:var(--panel);padding:
 #meName{font-size:.88rem;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #notificationBtn{width:40px;height:40px;border-radius:50%;background:var(--field);display:grid;place-items:center;flex:none}
 #notificationBtn:hover{background:#34464f}
+#notificationBtn:disabled{background:var(--me);cursor:default}
 #logout{background:var(--field);padding:8px 14px;border-radius:18px;font-size:.85rem;transition:background .15s}
 #logout:hover{background:#34464f}
 @media(max-width:520px){#meName{display:none}}
@@ -338,7 +339,10 @@ function subscribeToBeamsUser(uid) {
   const operation = beamsSubscriptionQueue.then(async () => {
     const client = await getBeamsClient();
     if (session !== authGeneration || me?.uid !== uid) return;
-    if (activeBeamsInterest === interest) return;
+    if (activeBeamsInterest === interest) {
+      updateNotificationButton();
+      return;
+    }
     if (activeBeamsInterest) {
       const previousInterest = activeBeamsInterest;
       activeBeamsInterest = null;
@@ -359,6 +363,7 @@ function subscribeToBeamsUser(uid) {
     activeBeamsInterest = interest;
     try {
       await set(ref(db, `notificationSubscribers/${uid}/${getBeamsDeviceId()}`), true);
+      updateNotificationButton();
     } catch (error) {
       activeBeamsInterest = null;
       try {
@@ -371,6 +376,7 @@ function subscribeToBeamsUser(uid) {
   });
   beamsSubscriptionQueue = operation.catch(error => {
     console.error("Pusher Beams subscription failed", error);
+    updateNotificationButton();
     if (session === authGeneration && me?.uid === uid) {
       notice("تعذّر تفعيل الإشعارات لهذا الجهاز. تحقق من صلاحيات قاعدة البيانات والإشعارات.");
     }
@@ -510,10 +516,16 @@ $("logout").onclick = () => signOut(auth);
 
 function updateNotificationButton() {
   const supported = "Notification" in window;
-  notificationBtn.hidden = !supported || Notification.permission === "granted";
-  notificationBtn.title = supported && Notification.permission === "denied"
-    ? "الإشعارات محظورة في إعدادات المتصفح"
-    : "تفعيل الإشعارات";
+  const permission = supported ? Notification.permission : "unsupported";
+  const subscribed = permission === "granted" && !!me && activeBeamsInterest === `user_${me.uid}`;
+  notificationBtn.hidden = !supported;
+  notificationBtn.disabled = subscribed;
+  notificationBtn.textContent = subscribed ? "✓" : permission === "denied" ? "🔕" : "🔔";
+  notificationBtn.title = subscribed ? "الإشعارات مفعّلة"
+    : permission === "denied" ? "الإشعارات محظورة في إعدادات المتصفح"
+      : permission === "granted" ? "الإذن ممنوح؛ اضغط لإعادة تفعيل الاشتراك"
+        : "تفعيل الإشعارات";
+  notificationBtn.setAttribute("aria-label", notificationBtn.title);
 }
 
 notificationBtn.onclick = async () => {
