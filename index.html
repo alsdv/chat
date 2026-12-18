@@ -527,7 +527,7 @@ menu.onclick = e => {
 };
 function openMenu(id, bub) {
   menuId = id; menu.hidden = false;
-    $("pinB").hidden = !hasPerm("pin"); $("delB").hidden = !(hasPerm("del") || rows.get(id).m.uid === me.uid);
+    $("pinB").hidden = !hasPerm("pin"); $("delB").hidden = !canDeleteMessage(id);
   const r = bub.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
   menu.style.top = (r.top - h - 6 < 64 ? r.bottom + 6 : r.top - h - 6) + "px";
   menu.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + "px";
@@ -731,7 +731,15 @@ function togglePin(id) {
   if (settings.pinned && settings.pinned.id === id) return remove(ref(db, "settings/pinned")).catch(fail);
   set(ref(db, "settings/pinned"), { id, name: r.m.name || "مستخدم", text: snip(r.m) }).catch(fail);
 }
+function canDeleteMessage(id) {
+  const message = rows.get(id)?.m;
+  if (!message || !me) return false;
+  const ownerMessage = message.uid === ownerUid || message.uid === `anon_${ownerUid}`;
+  if (ownerMessage) return isOwner();
+  return isOwner() || hasPerm("del") || message.uid === me.uid;
+}
 function delMsg(id) {
+  if (!canDeleteMessage(id)) return;
   if (!confirm("حذف هذه الرسالة؟")) return;
   remove(ref(db, "messages/" + id)).catch(fail);
   if (isStaff() && settings.pinned && settings.pinned.id === id) remove(ref(db, "settings/pinned")).catch(() => {});
