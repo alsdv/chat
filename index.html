@@ -281,6 +281,8 @@ const PUSHER_BEAMS_INSTANCE_ID = "d0d84506-a493-4a44-8c5c-6adc6b1c3b9f";
 const NOTIFICATION_WEBHOOK_URL = "https://hook.eu1.make.com/698ajd2ihdi9cq27zdt5w7pm3lc9tp6u";
 let beamsClientPromise = null;
 let activeBeamsInterest = null;
+let beamsSubscriptionQueue = Promise.resolve();
+const BEAMS_DEVICE_STORAGE_KEY = "chat-push-device-id";
 const pusherSdkReady = new Promise(resolve => {
   if (document.readyState === "complete") resolve();
   else window.addEventListener("load", resolve, { once: true });
@@ -315,10 +317,20 @@ function getBeamsClient() {
   return beamsClientPromise;
 }
 
-async function subscribeToBeamsUser(uid) {
+function getBeamsDeviceId() {
+  let deviceId = localStorage.getItem(BEAMS_DEVICE_STORAGE_KEY);
+  if (!deviceId) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    deviceId = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem(BEAMS_DEVICE_STORAGE_KEY, deviceId);
+  }
+  return deviceId;
+}
+
+function subscribeToBeamsUser(uid) {
   const session = authGeneration;
   const interest = `user_${uid}`;
-  try {
+  const operation = beamsSubscriptionQueue.then(async () => {
     const client = await getBeamsClient();
     if (session !== authGeneration || me?.uid !== uid) return;
     if (activeBeamsInterest === interest) return;
@@ -326,6 +338,12 @@ async function subscribeToBeamsUser(uid) {
       const previousInterest = activeBeamsInterest;
       activeBeamsInterest = null;
       await client.removeDeviceInterest(previousInterest);
+      const previousUid = previousInterest.slice("user_".length);
+      try {
+        await remove(ref(db, `notificationSubscribers/${previousUid}/${getBeamsDeviceId()}`));
+      } catch (error) {
+        console.error("Could not remove previous Pusher Beams device registration", error);
+      }
     }
     if (session !== authGeneration || me?.uid !== uid) return;
     await client.addDeviceInterest(interest);
@@ -334,37 +352,53 @@ async function subscribeToBeamsUser(uid) {
       return;
     }
     activeBeamsInterest = interest;
-  } catch (error) {
+    try {
+      await set(ref(db, `notificationSubscribers/${uid}/${getBeamsDeviceId()}`), true);
+    } catch (error) {
+      activeBeamsInterest = null;
+      try {
+        await client.removeDeviceInterest(interest);
+      } catch (cleanupError) {
+        console.error("Could not roll back Pusher Beams subscription", cleanupError);
+      }
+      throw error;
+    }
+  });
+  beamsSubscriptionQueue = operation.catch(error => {
     console.error("Pusher Beams subscription failed", error);
-  }
-}
-
-function unsubscribeFromBeams() {
-  const interest = activeBeamsInterest;
-  activeBeamsInterest = null;
-  if (!interest || !beamsClientPromise) return;
-  void beamsClientPromise
-    .then(client => client.removeDeviceInterest(interest))
-    .catch(error => console.error("Pusher Beams unsubscribe failed", error));
+    if (session === authGeneration && me?.uid === uid) {
+      notice("تعذّر تفعيل الإشعارات لهذا الجهاز. تحقق من صلاحيات قاعدة البيانات والإشعارات.");
+    }
+  });
+  return beamsSubscriptionQueue;
 }
 
 async function sendRoomNotification(message, senderId) {
   if (message.toUid || !NOTIFICATION_WEBHOOK_URL) return;
 
-  let members;
+  let members, subscribers;
   try {
-    const snapshot = await get(ref(db, "users"));
-    members = snapshot.val() || {};
+    const [membersSnapshot, subscribersSnapshot] = await Promise.all([
+      get(ref(db, "users")),
+      get(ref(db, "notificationSubscribers"))
+    ]);
+    members = membersSnapshot.val() || {};
+    subscribers = subscribersSnapshot.val() || {};
   } catch (error) {
-    console.error("Could not load room members for notifications", error);
+    console.error("Could not load room subscribers for notifications", error);
     if (me?.uid === senderId) notice("تم إرسال الرسالة، لكن تعذّر تحميل أعضاء الغرفة للإشعارات.");
     return;
   }
 
-  const interests = Object.keys(members)
-    .filter(memberId => memberId !== senderId && !members[memberId]?.banned)
-    .map(memberId => `user_${memberId}`);
-  if (!interests.length) return;
+  const interests = Object.entries(subscribers)
+    .filter(([memberId, devices]) =>
+      memberId !== senderId &&
+      devices !== null &&
+      typeof devices === "object" &&
+      Object.keys(devices).length > 0 &&
+      !members[memberId]?.banned)
+    .map(([memberId]) => `user_${memberId}`);
+  if (interests.length === 0) return;
 
   const body = message.type === "image" ? "📷 صورة"
     : message.type === "audio" ? "🎤 رسالة صوتية"
@@ -372,18 +406,21 @@ async function sendRoomNotification(message, senderId) {
   const notification = {
     title: message.name || "مستخدم",
     body,
-    deep_link: new URL("./", location.href).href
+    deep_link: location.href
   };
   let failed = false;
   for (let offset = 0; offset < interests.length; offset += 100) {
+    const payload = {
+      interests: interests.slice(offset, offset + 100),
+      title: notification.title,
+      body: notification.body,
+      deep_link: notification.deep_link
+    };
     try {
       const response = await fetch(NOTIFICATION_WEBHOOK_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          interests: interests.slice(offset, offset + 100),
-          ...notification
-        })
+        body: JSON.stringify(payload)
       });
       if (!response.ok) throw new Error(`Notification webhook returned ${response.status}`);
     } catch (error) {
@@ -520,7 +557,7 @@ function enter(user) {
 
 function leave() {
   if (stopListening) stopListening();
-  stopListening = null; authGeneration++; unsubscribeFromBeams(); me = null; lastSentAt = 0;
+  stopListening = null; authGeneration++; me = null; lastSentAt = 0;
   clearInterval(muteTimer); muteTimer = null;
   stopRec(false); closeMenu(); cancelReply(); rows.clear(); emo.hidden = true;
   if (playing) { playing.pause(); playing.currentTime = 0; playing = null; }
