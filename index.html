@@ -12,11 +12,7 @@
   OneSignalDeferred.push(async function(OneSignal) {
     await OneSignal.init({
       appId: "bc7ad1e6-0610-4666-b083-d11250394d00",
-      serviceWorkerParam: { scope: "/chat/" },
-      serviceWorkerPath: "OneSignalSDKWorker.js",
     });
-    // طلب إذن الإشعارات تلقائياً من المستخدم
-    OneSignal.Slidedown.promptPush();
   });
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -774,14 +770,12 @@ addEventListener("keydown", e => { if (e.key === "Escape") { $("bd").hidden = tr
 </button>
 
 <script>
-  async function enableNotifs() {
-    if (window.OneSignal) {
+  function enableNotifs() {
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    OneSignalDeferred.push(async function(OneSignal) {
       await OneSignal.Notifications.requestPermission();
       document.getElementById('notifBtn').style.display = 'none';
-    } else {
-      alert("انتظر ثواني وجرب تاني");
-    }
+    });
   }
-</script>
 </script>
 </html>
