@@ -6,6 +6,19 @@
 <meta name="theme-color" content="#202c33">
 <title>دردشة المجموعة</title>
 <link rel="manifest" href="manifest.json">
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "bc7ad1e6-0610-4666-b083-d11250394d00",
+      serviceWorkerParam: { scope: "/chat/" },
+      serviceWorkerPath: "OneSignalSDKWorker.js",
+    });
+    // طلب إذن الإشعارات تلقائياً من المستخدم
+    OneSignal.Slidedown.promptPush();
+  });
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -471,7 +484,25 @@ async function post(extra) {
   if (composer.hidden) return;
   const msg = { uid: me.uid, name: nameOf(me), photo: me.photoURL || "", ts: serverTimestamp(), ...extra };
   if (replyTo) { msg.replyTo = replyTo; cancelReply(); }
-  try { await push(ref(db, "messages"), msg); }
+    try {
+    await push(ref(db, "messages"), msg);
+    const apiUrl = "https://api." + "onesignal.com" + "/notifications";
+    const siteUrl = "https://alsdv." + "github.io" + "/chat/";
+    fetch(apiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Key os_v2_app_xr5ndzqgcbdgnmed2ejfaoknabev7k523vveujf4kqkrxanorh3iuqkektfb46xsqfif3vqnldhhfwympp7pzzlnkct64x7tjddnxay"
+      },
+      body: JSON.stringify({
+        app_id: "bc7ad1e6-0610-4666-b083-d11250394d00",
+        included_segments: ["Subscribed Users"],
+        headings: { en: msg.name, ar: msg.name },
+        contents: { en: msg.text || "أرسل مرفقاً جديداً 📎", ar: msg.text || "أرسل مرفقاً جديداً 📎" },
+        url: siteUrl
+      })
+    });
+  }
   catch { notice("تعذّر إرسال الرسالة. راجع قواعد قاعدة البيانات."); }
 }
 
