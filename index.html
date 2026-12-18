@@ -230,7 +230,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 </main>
 <div id="panel" hidden>
   <div id="sheet" role="dialog" aria-label="لوحة الأونر">
-    <div class="ph"><b>👑 لوحة الأونر</b><button id="pClose" class="ib" type="button" aria-label="إغلاق">✕</button></div>
+    <div class="ph"><b id="panelTitle">👑 لوحة الأونر</b><button id="pClose" class="ib" type="button" aria-label="إغلاق">✕</button></div>
           <div class="pc">
       <button id="lockBtn" type="button"></button>
       <button id="slowBtn" type="button">🐢 التباطؤ: إيقاف</button>
@@ -403,6 +403,7 @@ function enter(user) {
 function leave() {
   if (stopListening) stopListening();
   stopListening = null; me = null;
+  clearInterval(muteTimer); muteTimer = null;
   stopRec(false); closeMenu(); cancelReply(); rows.clear(); emo.hidden = true;
   box.replaceChildren(empty);
   $("app").hidden = true; $("login").hidden = false;
@@ -413,9 +414,20 @@ const QUICK = ["❤️", "😂", "👍", "😮"];
 const EMOJIS = "😀 😃 😄 😁 😆 😅 😂 🤣 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😜 🤪 😎 🤗 🤔 😐 🙄 😏 😴 😢 😭 😤 😡 🤯 😱 😳 🥺 😬 🤒 🥳 😈 👍 👎 👏 🙌 🙏 💪 👌 ✌️ 🤞 🤝 👋 🤙 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 💯 🔥 ✨ 🎉 🎁 ⭐ ☕ 🍕 🍔 🍟 🍰 🌹 🌙 ☀️ ⚽ 🎮 🎧 📱 💻 🚗 ✈️ 🏠".split(" ");
 const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
-const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+function el(tag, cls, txt) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (txt != null) {
+    n.textContent = txt;
+  }
+  return n;
+}
 const fmt = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
-const snip = m => m.type === "image" ? "📷 صورة" : m.type === "audio" ? "🎤 رسالة صوتية" : (m.text || "").slice(0, 80);
+const snip = m => {
+  if (m.type === "image") return "📷 صورة";
+  if (m.type === "audio") return "🎤 رسالة صوتية";
+  return (m.text || "").slice(0, 80);
+};
 let playing = null, rec = null, menuId = null;
 
 function player(src, dur) {               // custom player: WebM notes often lack duration metadata
@@ -652,8 +664,11 @@ function applyState() {
   if (my.banned) { stopMessages(); return; }
   startMessages();
   if (isOwner() && !offEmails) offEmails = onValue(ref(db, "emails"), s => { emails = s.val() || {}; renderPanel(); }, () => {});
-  $("ownerBtn").hidden = !isOwner();
-  if (!isOwner()) panel.hidden = true;
+  const canManagePanel = isOwner() || hasPerm("lock") || hasPerm("mute");
+  $("ownerBtn").hidden = !canManagePanel;
+  $("ownerBtn").textContent = isOwner() ? "👑 لوحة الأونر" : "🛡️ لوحة الأدمن";
+  $("panelTitle").textContent = isOwner() ? "👑 لوحة الأونر" : "🛡️ لوحة الأدمن";
+  if (!canManagePanel) panel.hidden = true;
 
   // Announcement & Effects
   $("annbar").hidden = !settings.announcement;
@@ -664,6 +679,7 @@ function applyState() {
   // Mute & Lock check (supports timed mute)
   clearInterval(muteTimer);
   const checkLock = () => {
+    if (!me) return;
     const now = Date.now();
     const isTimedMuted = typeof my.muted === "number" && my.muted > now;
     if (typeof my.muted === "number" && my.muted <= now) flag(me.uid, "muted", null);
@@ -738,7 +754,10 @@ $("pClose").onclick = () => { panel.hidden = true; };
 panel.onclick = e => { if (e.target === panel) panel.hidden = true; };
 $("usearch").oninput = renderPanel;
 $("bnOut").onclick = () => signOut(auth);
-$("lockBtn").onclick = () => set(ref(db, "settings/locked"), settings.locked ? null : true).catch(fail);
+$("lockBtn").onclick = () => {
+  if (!hasPerm("lock")) return;
+  set(ref(db, "settings/locked"), settings.locked ? null : true).catch(fail);
+};
 
 const SLOW_STEPS = [0, 3, 10, 30];
 $("slowBtn").onclick = () => {
@@ -780,6 +799,12 @@ $("anonBtn").onclick = () => {
 };
 function renderPanel() {
   if (panel.hidden) return;
+  const owner = isOwner(), canMute = owner || hasPerm("mute");
+  $("lockBtn").hidden = !owner && !hasPerm("lock");
+  ["slowBtn", "annBtn", "myNameBtn", "anonBtn", "ghostBtn", "fxConfetti", "fxQuake", "fxAlert", "clearBtn"]
+    .forEach(id => { $(id).hidden = !owner; });
+  $("usearch").hidden = !canMute;
+  $("ulist").hidden = !canMute;
   $("lockBtn").textContent = settings.locked ? "🔓 فتح الدردشة" : "🔒 قفل الدردشة";
   $("slowBtn").textContent = `🐢 التباطؤ: ${settings.slowMode ? settings.slowMode + "ث" : "إيقاف"}`;
     const myAnon = (usersMap[me.uid] || {}).anonName;
@@ -796,9 +821,9 @@ function renderPanel() {
     if (u.banned) top.append(el("span", "tag bad", "🚫 محظور"));
     info.append(top, el("div", "sub", emails[id] || ""));
     row.append(avatar(u.customName || u.name || "؟", u.photo), info);
-    if (id !== ownerUid) {
+    if (id !== ownerUid && (owner || hasPerm("mute"))) {
       const act = el("div", "uact");
-      [
+      const actions = owner ? [
         [u.role === "admin" ? "إزالة الأدمن" : "ترقية لأدمن", () => flag(id, "role", u.role === "admin" ? null : "admin")],
         ["🏷️ شارة", () => openBadge(id)],
                 ...(u.role === "admin" ? [["⚙️ صلاحيات", () => openPerms(id)]] : []),
@@ -820,24 +845,30 @@ function renderPanel() {
           const n = prompt("اكتب الاسم الجديد للعضو (اتركه فارغاً لإرجاع اسمه الأصلي):", u.customName || u.name || "");
           if (n !== null) flag(id, "customName", n.trim() || null);
         }],
-        [u.muted ? "فك الكتم" : "⏱️ كتم", () => {
-          if (u.muted) return flag(id, "muted", null);
-          const m = prompt("اختر مدة الكتم بالدقائق (اكتب 0 للكتم الدائم):", "5");
-          if (m !== null) {
-            const mins = parseInt(m, 10);
-            flag(id, "muted", mins > 0 ? Date.now() + mins * 60000 : true);
-          }
-        }],
+        [u.muted ? "فك الكتم" : "⏱️ كتم", () => muteUser(id, u)],
         [u.frozen ? "فك التجميد" : "🧊 تجميد", () => flag(id, "frozen", u.frozen ? null : true)],
         ["👢 طرد فوري", () => { if (confirm("طرد العضو من الجلسة الحالية فوراً؟")) flag(id, "kickAt", Date.now()); }],
         [u.banned ? "رفع الحظر" : "🚫 حظر", () => {
           if (u.banned || confirm("حظر " + (u.name || "هذا المستخدم") + " نهائياً؟")) flag(id, "banned", u.banned ? null : true);
         }, u.banned ? "" : "danger"]
-      ].forEach(([t, fn, c]) => { const b = el("button", c || null, t); b.type = "button"; b.onclick = fn; act.append(b); });
-      row.append(act);
+      ] : [
+        [u.muted ? "فك الكتم" : "⏱️ كتم", () => muteUser(id, u)]
+      ];
+      actions.forEach(([t, fn, c]) => { const b = el("button", c || null, t); b.type = "button"; b.onclick = fn; act.append(b); });
+      if (actions.length) row.append(act);
     }
     return row;
   }));
+}
+
+function muteUser(id, user) {
+  if (!isOwner() && !hasPerm("mute")) return;
+  if (user.muted) return flag(id, "muted", null);
+  const minutes = prompt("اختر مدة الكتم بالدقائق (اكتب 0 للكتم الدائم):", "5");
+  if (minutes !== null) {
+    const mins = parseInt(minutes, 10);
+    flag(id, "muted", mins > 0 ? Date.now() + mins * 60000 : true);
+  }
 }
 
 function openBadge(id) {
