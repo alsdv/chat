@@ -275,11 +275,24 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, push, query, limitToLast, onChildAdded, onChildChanged, onChildRemoved, onValue, set, update, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, push, query, limitToLast, onChildAdded, onChildChanged, onChildRemoved, onValue, get, set, update, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-window.addEventListener("load", () => {
-  const initializeBeams = async () => {
-    try {
+const PUSHER_BEAMS_INSTANCE_ID = "d0d84506-a493-4a44-8c5c-6adc6b1c3b9f";
+const NOTIFICATION_WEBHOOK_URL = "https://hook.eu1.make.com/698ajd2ihdi9cq27zdt5w7pm3lc9tp6u";
+let beamsClientPromise = null;
+let activeBeamsInterest = null;
+const pusherSdkReady = new Promise(resolve => {
+  if (document.readyState === "complete") resolve();
+  else window.addEventListener("load", resolve, { once: true });
+});
+if (!NOTIFICATION_WEBHOOK_URL) {
+  console.warn("Set NOTIFICATION_WEBHOOK_URL to enable room notifications.");
+}
+
+function getBeamsClient() {
+  if (!beamsClientPromise) {
+    const initialization = (async () => {
+      await pusherSdkReady;
       if (!("serviceWorker" in navigator)) {
         throw new Error("Service workers are not supported by this browser");
       }
@@ -287,18 +300,101 @@ window.addEventListener("load", () => {
         new URL("./service-worker.js", import.meta.url),
         { scope: new URL("./", import.meta.url).pathname }
       );
-      const beamsClient = new PusherPushNotifications.Client({
-        instanceId: "d0d84506-a493-4a44-8c5c-6adc6b1c3b9f",
+      const client = new PusherPushNotifications.Client({
+        instanceId: PUSHER_BEAMS_INSTANCE_ID,
         serviceWorkerRegistration
       });
-      await beamsClient.start();
-      await beamsClient.addDeviceInterest("hello");
-    } catch (error) {
-      console.error("Pusher Beams initialization failed", error);
+      await client.start();
+      return client;
+    })();
+    beamsClientPromise = initialization.catch(error => {
+      beamsClientPromise = null;
+      throw error;
+    });
+  }
+  return beamsClientPromise;
+}
+
+async function subscribeToBeamsUser(uid) {
+  const session = authGeneration;
+  const interest = `user_${uid}`;
+  try {
+    const client = await getBeamsClient();
+    if (session !== authGeneration || me?.uid !== uid) return;
+    if (activeBeamsInterest === interest) return;
+    if (activeBeamsInterest) {
+      const previousInterest = activeBeamsInterest;
+      activeBeamsInterest = null;
+      await client.removeDeviceInterest(previousInterest);
     }
+    if (session !== authGeneration || me?.uid !== uid) return;
+    await client.addDeviceInterest(interest);
+    if (session !== authGeneration || me?.uid !== uid) {
+      await client.removeDeviceInterest(interest);
+      return;
+    }
+    activeBeamsInterest = interest;
+  } catch (error) {
+    console.error("Pusher Beams subscription failed", error);
+  }
+}
+
+function unsubscribeFromBeams() {
+  const interest = activeBeamsInterest;
+  activeBeamsInterest = null;
+  if (!interest || !beamsClientPromise) return;
+  void beamsClientPromise
+    .then(client => client.removeDeviceInterest(interest))
+    .catch(error => console.error("Pusher Beams unsubscribe failed", error));
+}
+
+async function sendRoomNotification(message, senderId) {
+  if (message.toUid || !NOTIFICATION_WEBHOOK_URL) return;
+
+  let members;
+  try {
+    const snapshot = await get(ref(db, "users"));
+    members = snapshot.val() || {};
+  } catch (error) {
+    console.error("Could not load room members for notifications", error);
+    if (me?.uid === senderId) notice("تم إرسال الرسالة، لكن تعذّر تحميل أعضاء الغرفة للإشعارات.");
+    return;
+  }
+
+  const interests = Object.keys(members)
+    .filter(memberId => memberId !== senderId && !members[memberId]?.banned)
+    .map(memberId => `user_${memberId}`);
+  if (!interests.length) return;
+
+  const body = message.type === "image" ? "📷 صورة"
+    : message.type === "audio" ? "🎤 رسالة صوتية"
+      : (message.text || "رسالة جديدة");
+  const notification = {
+    title: message.name || "مستخدم",
+    body,
+    deep_link: new URL("./", location.href).href
   };
-  void initializeBeams();
-}, { once: true });
+  let failed = false;
+  for (let offset = 0; offset < interests.length; offset += 100) {
+    try {
+      const response = await fetch(NOTIFICATION_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          interests: interests.slice(offset, offset + 100),
+          ...notification
+        })
+      });
+      if (!response.ok) throw new Error(`Notification webhook returned ${response.status}`);
+    } catch (error) {
+      failed = true;
+      console.error(`Room notification batch ${Math.floor(offset / 100) + 1} failed`, error);
+    }
+  }
+  if (failed && me?.uid === senderId) {
+    notice("تم إرسال الرسالة، لكن تعذّر إرسال بعض إشعارات الغرفة.");
+  }
+}
 
 /* Owner identity: the verified Google account with this email becomes the Owner.
    Keep it identical to the email inside the database rules. */
@@ -416,6 +512,7 @@ function enter(user) {
   $("meName").textContent = nameOf(user);
   $("meSlot").replaceChildren(avatar(nameOf(user), user.photoURL));
 
+  void subscribeToBeamsUser(user.uid);
   registerMe(user);
   stopListening = watchAll();
   inp.focus();
@@ -423,7 +520,7 @@ function enter(user) {
 
 function leave() {
   if (stopListening) stopListening();
-  stopListening = null; authGeneration++; me = null; lastSentAt = 0;
+  stopListening = null; authGeneration++; unsubscribeFromBeams(); me = null; lastSentAt = 0;
   clearInterval(muteTimer); muteTimer = null;
   stopRec(false); closeMenu(); cancelReply(); rows.clear(); emo.hidden = true;
   if (playing) { playing.pause(); playing.currentTime = 0; playing = null; }
@@ -572,6 +669,7 @@ $("rpX").onclick = cancelReply;
 let lastSentAt = 0;
   async function post(extra, customSender = null) {
   if (!me) return;
+    const senderId = me.uid;
   if (composer.hidden && !customSender) return;
   const slowSec = settings.slowMode || 0;
   if (!customSender && !isStaff() && slowSec > 0) {
@@ -601,6 +699,7 @@ let lastSentAt = 0;
     notice("تعذّر إرسال الرسالة. راجع قواعد قاعدة البيانات");
     return;
   }
+  void sendRoomNotification(msg, senderId);
 }
 /* ---------- Owner & admin system ---------- */
 const isOwner = () => !!me && ownerUid === me.uid;
