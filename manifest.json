@@ -1,0 +1,20 @@
+{
+  "name": "دردشة المجموعة",
+  "short_name": "دردشة المجموعة",
+  "start_url": "/chat/",
+  "display": "standalone",
+  "background_color": "#111b21",
+  "theme_color": "#00a884",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
