@@ -765,17 +765,26 @@ $("bdX").onclick = () => { $("bd").hidden = true; };
 addEventListener("keydown", e => { if (e.key === "Escape") { $("bd").hidden = true; panel.hidden = true; } });
 </script>
 </body>
-<button id="notifBtn" onclick="enableNotifs()" style="position:fixed; bottom:80px; left:15px; z-index:9999; background:#00a884; color:#fff; border:none; padding:10px 15px; border-radius:25px; font-family:inherit; font-weight:bold; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.4);">
+<button id="notifBtn" onclick="enableNotifs()" style="display:none; position:fixed; bottom:80px; left:15px; z-index:9999; background:#00a884; color:#fff; border:none; padding:10px 15px; border-radius:25px; font-family:inherit; font-weight:bold; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.4);">
   🔔 تفعيل الإشعارات
 </button>
 
 <script>
-  function enableNotifs() {
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    OneSignalDeferred.push(async function(OneSignal) {
-      await OneSignal.Notifications.requestPermission();
+  // إظهار الزرار فقط لو الإشعارات لسه مش مفعلة
+  if ("Notification" in window && Notification.permission !== "granted") {
+    document.getElementById('notifBtn').style.display = 'block';
+  }
+
+  async function enableNotifs() {
+    // طلب إذن المتصفح مباشرة
+    const perm = await Notification.requestPermission();
+    if (perm === "granted") {
       document.getElementById('notifBtn').style.display = 'none';
-    });
+      if (window.OneSignal) {
+        await OneSignal.User.PushSubscription.optIn();
+      }
+      alert("تم تفعيل الإشعارات بنجاح ✅");
+    }
   }
 </script>
 </html>
