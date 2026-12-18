@@ -496,7 +496,7 @@ async function post(extra) {
       },
       body: JSON.stringify({
         app_id: "bc7ad1e6-0610-4666-b083-d11250394d00",
-        included_segments: ["Subscribed Users"],
+        included_segments: ["Total Subscriptions"],
         headings: { en: msg.name, ar: msg.name },
         contents: { en: msg.text || "أرسل مرفقاً جديداً 📎", ar: msg.text || "أرسل مرفقاً جديداً 📎" },
         url: siteUrl
@@ -769,5 +769,19 @@ $("bdX").onclick = () => { $("bd").hidden = true; };
 addEventListener("keydown", e => { if (e.key === "Escape") { $("bd").hidden = true; panel.hidden = true; } });
 </script>
 </body>
+<button id="notifBtn" onclick="enableNotifs()" style="position:fixed; bottom:80px; left:15px; z-index:9999; background:#00a884; color:#fff; border:none; padding:10px 15px; border-radius:25px; font-family:inherit; font-weight:bold; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.4);">
+  🔔 تفعيل الإشعارات
+</button>
+
+<script>
+  async function enableNotifs() {
+    if (window.OneSignal) {
+      await OneSignal.Notifications.requestPermission();
+      document.getElementById('notifBtn').style.display = 'none';
+    } else {
+      alert("انتظر ثواني وجرب تاني");
+    }
+  }
+</script>
 </script>
 </html>
