@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#202c33">
 <title>دردشة المجموعة</title>
 <link rel="manifest" href="manifest.json">
+<script src="https://js.pusher.com/beams/2.1.0/push-notifications-cdn.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -275,6 +276,29 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getDatabase, ref, push, query, limitToLast, onChildAdded, onChildChanged, onChildRemoved, onValue, set, update, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+window.addEventListener("load", () => {
+  const initializeBeams = async () => {
+    try {
+      if (!("serviceWorker" in navigator)) {
+        throw new Error("Service workers are not supported by this browser");
+      }
+      const serviceWorkerRegistration = await navigator.serviceWorker.register(
+        new URL("./service-worker.js", import.meta.url),
+        { scope: new URL("./", import.meta.url).pathname }
+      );
+      const beamsClient = new PusherPushNotifications.Client({
+        instanceId: "d0d84506-a493-4a44-8c5c-6adc6b1c3b9f",
+        serviceWorkerRegistration
+      });
+      await beamsClient.start();
+      await beamsClient.addDeviceInterest("hello");
+    } catch (error) {
+      console.error("Pusher Beams initialization failed", error);
+    }
+  };
+  void initializeBeams();
+}, { once: true });
 
 /* Owner identity: the verified Google account with this email becomes the Owner.
    Keep it identical to the email inside the database rules. */
