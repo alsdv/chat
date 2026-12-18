@@ -529,6 +529,59 @@ async function post(extra, customSender = null) {
     if (!customSender) lastSentAt = Date.now();
   } catch { notice("تعذّر إرسال الرسالة. راجع قواعد قاعدة البيانات"); }
 }
+/* ---------- Owner & admin system ---------- */
+const isOwner = () => !!me && ownerUid === me.uid;
+const isStaff = () => !!me && (isOwner() || (usersMap[me.uid] || {}).role === "admin");
+const fail = () => alert("تعذّر تنفيذ الإجراء. تأكد من نشر قواعد قاعدة البيانات الجديدة.");
+const flag = (uid, key, val) => set(ref(db, `users/${uid}/${key}`), val).catch(fail);
+const rulesErr = () => notice("تعذّر تحميل بيانات الإدارة. انشر قواعد قاعدة البيانات الجديدة.");
+
+function registerMe(u) {
+  update(ref(db, "users/" + u.uid), { name: nameOf(u).slice(0, 100), photo: u.photoURL || "", seen: serverTimestamp() }).catch(() => {});
+  if (u.email) set(ref(db, "emails/" + u.uid), u.email).catch(() => {});
+}
+
+function watchAll() {
+  const offs = [
+    onValue(ref(db, "owner"), s => {
+      ownerUid = s.val();
+      if (!ownerUid && me && me.emailVerified && (me.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase())
+        set(ref(db, "owner"), me.uid).catch(() => {});
+      applyState();
+    }, rulesErr),
+    onValue(ref(db, "users"), s => { usersMap = s.val() || {}; applyState(); }, rulesErr),
+    onValue(ref(db, "settings"), s => { settings = s.val() || {}; applyState(); }, rulesErr)
+  ];
+  return () => {
+    offs.forEach(f => f()); stopMessages();
+    if (offEmails) { offEmails(); offEmails = null; }
+    usersMap = {}; settings = {}; emails = {}; ownerUid = null;
+    panel.hidden = true; $("banned").hidden = true; $("pinbar").hidden = true;
+    $("lockbar").hidden = true; $("ownerBtn").hidden = true; composer.hidden = false;
+  };
+}
+
+function startMessages() {
+  if (offMsgs) return;
+  ready = false; rows.clear(); box.replaceChildren(empty);
+  const q = query(ref(db, "messages"), limitToLast(50));
+  const a = onChildAdded(q, (snap, prev) => {
+    const m = snap.val();
+    if (render(snap.key, m, !ready, prev) && ready && m.uid !== me.uid) beep();
+  }, () => notice("تعذّر تحميل الرسائل. تأكد من نشر قواعد قاعدة البيانات."));
+  const c = onChildChanged(q, snap => {
+    const r = rows.get(snap.key);
+    if (r) { r.m.reactions = snap.val().reactions; paintRx(snap.key); }
+  });
+  const d = onChildRemoved(q, snap => {
+    const r = rows.get(snap.key); if (!r) return;
+    r.row.remove(); rows.delete(snap.key);
+    if (!rows.size) box.append(empty);
+  });
+  onValue(q, () => { ready = true; }, { onlyOnce: true });
+  offMsgs = () => { a(); c(); d(); };
+}
+function stopMessages() { if (offMsgs) { offMsgs(); offMsgs = null; } }
 let lastFxTs = Date.now(), muteTimer = null;
 function triggerLocalFx(fx) {
   if (!fx || !fx.ts || fx.ts <= lastFxTs) return;
