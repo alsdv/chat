@@ -12,6 +12,8 @@
   OneSignalDeferred.push(async function(OneSignal) {
     await OneSignal.init({
       appId: "bc7ad1e6-0610-4666-b083-d11250394d00",
+      serviceWorkerParam: { scope: "/chat/" },
+      serviceWorkerPath: "/chat/OneSignalSDKWorker.js",
     });
   });
 </script>
@@ -484,23 +486,23 @@ async function post(extra) {
     await push(ref(db, "messages"), msg);
     const apiUrl = "https://api." + "onesignal.com" + "/notifications";
     const siteUrl = "https://alsdv." + "github.io" + "/chat/";
-    fetch(apiUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Key os_v2_app_xr5ndzqgcbdgnmed2ejfaoknabev7k523vveujf4kqkrxanorh3iuqkektfb46xsqfif3vqnldhhfwympp7pzzlnkct64x7tjddnxay"
-      },
-      body: JSON.stringify({
-        app_id: "bc7ad1e6-0610-4666-b083-d11250394d00",
-        included_segments: ["Total Subscriptions"],
-        headings: { en: msg.name, ar: msg.name },
-        contents: { en: msg.text || "أرسل مرفقاً جديداً 📎", ar: msg.text || "أرسل مرفقاً جديداً 📎" },
-        url: siteUrl
-      })
-    });
+         fetch(apiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Key os_v2_app_xr5ndzqgcbdgnmed2ejfaoknabev7k523vveujf4kqkrxanorh3iuqkektfb46xsqfif3vqn1dhhfwympp7pzzlnkct64x7tjc"
+        },
+        body: JSON.stringify({
+          app_id: "bc7ad1e6-0610-4666-b083-d11250394d00",
+          included_segments: ["Total Subscriptions"],
+          url: siteUrl,
+          headings: { en: msg.name, ar: msg.name },
+          contents: { en: msg.text || "رسالة جديدة", ar: msg.text || "رسالة جديدة" }
+        })
+      });
+    }
+    catch { notice("تعذّر إرسال الرسالة. راجع قواعد قاعدة البيانات"); }
   }
-  catch { notice("تعذّر إرسال الرسالة. راجع قواعد قاعدة البيانات."); }
-}
 
 function sendText() {
   const text = inp.value.trim();
@@ -764,27 +766,36 @@ $("bdDel").onclick = () => { flag(bdUid, "badge", null); $("bd").hidden = true; 
 $("bdX").onclick = () => { $("bd").hidden = true; };
 addEventListener("keydown", e => { if (e.key === "Escape") { $("bd").hidden = true; panel.hidden = true; } });
 </script>
-</body>
 <button id="notifBtn" onclick="enableNotifs()" style="display:none; position:fixed; bottom:80px; left:15px; z-index:9999; background:#00a884; color:#fff; border:none; padding:10px 15px; border-radius:25px; font-family:inherit; font-weight:bold; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.4);">
   🔔 تفعيل الإشعارات
 </button>
 
-<script>
-  // إظهار الزرار فقط لو الإشعارات لسه مش مفعلة
-  if ("Notification" in window && Notification.permission !== "granted") {
-    document.getElementById('notifBtn').style.display = 'block';
-  }
+  <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    OneSignalDeferred.push(function(OneSignal) {
+      const btn = document.getElementById('notifBtn');
+      const updateBtn = () => {
+        if (!btn) return;
+        const isSubscribed = Notification.permission === "granted" && OneSignal.User.PushSubscription.optedIn;
+        btn.style.display = isSubscribed ? "none" : "block";
+      };
+      updateBtn();
+      OneSignal.User.PushSubscription.addEventListener("change", updateBtn);
+    });
 
-  async function enableNotifs() {
-    // طلب إذن المتصفح مباشرة
-    const perm = await Notification.requestPermission();
-    if (perm === "granted") {
-      document.getElementById('notifBtn').style.display = 'none';
-      if (window.OneSignal) {
-        await OneSignal.User.PushSubscription.optIn();
-      }
-      alert("تم تفعيل الإشعارات بنجاح ✅");
+    function enableNotifs() {
+      window.OneSignalDeferred.push(async function(OneSignal) {
+        try {
+          await OneSignal.Notifications.requestPermission();
+          await OneSignal.User.PushSubscription.optIn();
+          if (OneSignal.User.PushSubscription.optedIn) {
+            document.getElementById('notifBtn').style.display = 'none';
+            alert("✅ تم تفعيل الإشعارات بنجاح");
+          }
+        } catch (err) {
+          alert("⚠️ تعذّر تفعيل الإشعارات. تأكد من السماح بها من إعدادات المتصفح.");
+        }
+      });
     }
-  }
-</script>
+  </script>
 </html>
