@@ -41,6 +41,8 @@ header{display:flex;align-items:center;gap:12px;background:var(--panel);padding:
 .sub{font-size:.78rem;color:var(--muted)}
 .sp{flex:1}
 #meName{font-size:.88rem;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#notificationBtn{width:40px;height:40px;border-radius:50%;background:var(--field);display:grid;place-items:center;flex:none}
+#notificationBtn:hover{background:#34464f}
 #logout{background:var(--field);padding:8px 14px;border-radius:18px;font-size:.85rem;transition:background .15s}
 #logout:hover{background:#34464f}
 @media(max-width:520px){#meName{display:none}}
@@ -186,6 +188,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
     <div class="sp"></div>
     <span id="meName"></span>
     <div id="meSlot"></div>
+    <button id="notificationBtn" type="button" aria-label="تفعيل الإشعارات" title="تفعيل الإشعارات" hidden>🔔</button>
     <button id="ownerBtn" class="obtn" type="button" hidden>👑 لوحة الأونر</button>
     <button id="logout" type="button">تسجيل الخروج</button>
   </header>
@@ -307,6 +310,8 @@ function getBeamsClient() {
         serviceWorkerRegistration
       });
       await client.start();
+      await client.addDeviceInterest("chat");
+      await client.addDeviceInterest("debug-chat");
       return client;
     })();
     beamsClientPromise = initialization.catch(error => {
@@ -376,60 +381,27 @@ function subscribeToBeamsUser(uid) {
 async function sendRoomNotification(message, senderId) {
   if (message.toUid || !NOTIFICATION_WEBHOOK_URL) return;
 
-  let members, subscribers;
-  try {
-    const [membersSnapshot, subscribersSnapshot] = await Promise.all([
-      get(ref(db, "users")),
-      get(ref(db, "notificationSubscribers"))
-    ]);
-    members = membersSnapshot.val() || {};
-    subscribers = subscribersSnapshot.val() || {};
-  } catch (error) {
-    console.error("Could not load room subscribers for notifications", error);
-    if (me?.uid === senderId) notice("تم إرسال الرسالة، لكن تعذّر تحميل أعضاء الغرفة للإشعارات.");
-    return;
-  }
-
-  const interests = Object.entries(subscribers)
-    .filter(([memberId, devices]) =>
-      memberId !== senderId &&
-      devices !== null &&
-      typeof devices === "object" &&
-      Object.keys(devices).length > 0 &&
-      !members[memberId]?.banned)
-    .map(([memberId]) => `user_${memberId}`);
-  if (interests.length === 0) return;
-
   const body = message.type === "image" ? "📷 صورة"
     : message.type === "audio" ? "🎤 رسالة صوتية"
       : (message.text || "رسالة جديدة");
-  const notification = {
+  const payload = {
+    interests: ["chat"],
     title: message.name || "مستخدم",
     body,
     deep_link: location.href
   };
-  let failed = false;
-  for (let offset = 0; offset < interests.length; offset += 100) {
-    const payload = {
-      interests: interests.slice(offset, offset + 100),
-      title: notification.title,
-      body: notification.body,
-      deep_link: notification.deep_link
-    };
-    try {
-      const response = await fetch(NOTIFICATION_WEBHOOK_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      if (!response.ok) throw new Error(`Notification webhook returned ${response.status}`);
-    } catch (error) {
-      failed = true;
-      console.error(`Room notification batch ${Math.floor(offset / 100) + 1} failed`, error);
+  try {
+    const response = await fetch(NOTIFICATION_WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) throw new Error(`Notification webhook returned ${response.status}`);
+  } catch (error) {
+    console.error("Room notification webhook failed", error);
+    if (me?.uid === senderId) {
+      notice("تم إرسال الرسالة، لكن تعذّر إرسال إشعار الغرفة.");
     }
-  }
-  if (failed && me?.uid === senderId) {
-    notice("تم إرسال الرسالة، لكن تعذّر إرسال بعض إشعارات الغرفة.");
   }
 }
 
@@ -464,6 +436,7 @@ const rows = new Map();
 let replyTo = null;
 let ownerUid = null, usersMap = {}, settings = {}, emails = {}, offMsgs = null, offEmails = null;
 const menu = $("menu"), lb = $("lb"), emo = $("emo"), replybar = $("replybar"), composer = $("form"), panel = $("panel");
+const notificationBtn = $("notificationBtn");
 
 if (!configured) {
   errEl.textContent = "⚠️ افتح الملف وضع إعدادات Firebase الخاصة بك داخل firebaseConfig أولاً.";
@@ -535,6 +508,38 @@ loginBtn.onclick = async () => {
 };
 $("logout").onclick = () => signOut(auth);
 
+function updateNotificationButton() {
+  const supported = "Notification" in window;
+  notificationBtn.hidden = !supported || Notification.permission === "granted";
+  notificationBtn.title = supported && Notification.permission === "denied"
+    ? "الإشعارات محظورة في إعدادات المتصفح"
+    : "تفعيل الإشعارات";
+}
+
+notificationBtn.onclick = async () => {
+  if (!me) return;
+  if (!("Notification" in window) || !("PushManager" in window) || !("serviceWorker" in navigator)) {
+    notice("هذا المتصفح لا يدعم إشعارات الويب.");
+    return;
+  }
+  if (Notification.permission === "denied") {
+    notice("الإشعارات محظورة. اسمح بها من إعدادات الموقع في المتصفح.");
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    updateNotificationButton();
+    if (permission !== "granted") {
+      notice("لم يتم السماح بالإشعارات لهذا الموقع.");
+      return;
+    }
+    await subscribeToBeamsUser(me.uid);
+  } catch (error) {
+    console.error("Could not enable Pusher Beams notifications", error);
+    notice("تعذّر تفعيل الإشعارات لهذا الجهاز.");
+  }
+};
+
 function enter(user) {
   if (stopListening) stopListening();
   stopListening = null;
@@ -549,7 +554,12 @@ function enter(user) {
   $("meName").textContent = nameOf(user);
   $("meSlot").replaceChildren(avatar(nameOf(user), user.photoURL));
 
-  void subscribeToBeamsUser(user.uid);
+  updateNotificationButton();
+  if ("Notification" in window && Notification.permission === "granted") {
+    void subscribeToBeamsUser(user.uid);
+  } else if (!("Notification" in window)) {
+    console.warn("This browser does not support web notifications.");
+  }
   registerMe(user);
   stopListening = watchAll();
   inp.focus();
@@ -563,6 +573,7 @@ function leave() {
   if (playing) { playing.pause(); playing.currentTime = 0; playing = null; }
   box.replaceChildren(empty);
   $("app").hidden = true; $("login").hidden = false;
+  notificationBtn.hidden = true;
 }
 
 /* ---------- Message rendering ---------- */
