@@ -446,11 +446,10 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signO
 import { getDatabase, ref, push, query, orderByKey, limitToLast, endBefore, startAt, endAt, get, onChildAdded, onChildChanged, onChildRemoved, onValue, set, update, remove, serverTimestamp, onDisconnect } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const PUSHER_BEAMS_INSTANCE_ID = "d0d84506-a493-4a44-8c5c-6adc6b1c3b9f";
-const ROOM_NOTIFICATION_ENDPOINT = "";
+const CLOUDFLARE_WORKER_URL = "";
 let beamsClientPromise = null;
 let activeBeamsInterest = null;
 let beamsSubscriptionQueue = Promise.resolve();
-let notifErrorShownInMemory = false, notifQuotaBlockedDateInMemory = "";
 const BEAMS_DEVICE_STORAGE_KEY = "chat-push-device-id";
 const pusherSdkReady = new Promise(resolve => {
   if (document.readyState === "complete") resolve();
@@ -467,10 +466,6 @@ if ("serviceWorker" in navigator) {
     showServiceWorkerUpdate();
   });
 }
-if (!ROOM_NOTIFICATION_ENDPOINT) {
-  console.warn("Room notifications require a trusted server endpoint.");
-}
-
 function showServiceWorkerUpdate() {
   if (swUpdateAvailable) return;
   swUpdateAvailable = true;
@@ -611,65 +606,26 @@ function subscribeToBeamsUser(uid) {
   return beamsSubscriptionQueue;
 }
 
-async function sendRoomNotification(message, senderId) {
-  if (message.toUid || !ROOM_NOTIFICATION_ENDPOINT) return;
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  if (notifQuotaBlockedDateInMemory === today) return;
-  try {
-    if (localStorage.getItem("notif_quota_blocked_date") === today) return;
-  } catch (error) {
-    console.error("Could not read the notification quota guard", error);
-  }
-  const blockQuotaForToday = () => {
-    notifQuotaBlockedDateInMemory = today;
-    try { localStorage.setItem("notif_quota_blocked_date", today); }
-    catch (error) { console.error("Could not save the notification quota guard", error); }
-  };
+function notificationBody(message) {
+  if (message.toUid) return "";
+  if (message.type === "image") return "📷 صورة";
+  if (message.type === "video") return "🎞️ فيديو";
+  if (message.type === "file") return "📎 " + (message.fileName || "ملف");
+  if (message.type === "sticker") return "🧩 ملصق";
+  if (message.type === "audio") return "🎤 رسالة صوتية";
+  if (message.type === "poll") return "📊 " + (message.question || "استطلاع رأي");
+  return message.text || "رسالة جديدة";
+}
 
-  let body = message.text || "رسالة جديدة";
-  if (message.type === "image") body = "📷 صورة";
-  else if (message.type === "video") body = "🎞️ فيديو";
-  else if (message.type === "file") body = "📎 " + (message.fileName || "ملف");
-  else if (message.type === "sticker") body = "🧩 ملصق";
-  else if (message.type === "audio") body = "🎤 رسالة صوتية";
-  else if (message.type === "poll") body = "📊 " + (message.question || "استطلاع رأي");
-  const payload = {
-    interests: ["chat"],
-    title: message.name || "مستخدم",
-    body,
-    deep_link: location.href
-  };
+async function sendPushNotification(title, body) {
+  if (!CLOUDFLARE_WORKER_URL) return;
   try {
-    const response = await fetch(ROOM_NOTIFICATION_ENDPOINT, {
+    await fetch(CLOUDFLARE_WORKER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ interests: ["chat"], title, body, deep_link: location.href })
     });
-    if (!response.ok) {
-      const errorBody = response.status === 429 ? "" : await response.text();
-      if (response.status === 429 || /quota|rate.?limit|too many requests/i.test(errorBody)) {
-        blockQuotaForToday();
-      }
-      throw new Error(`Notification webhook returned ${response.status}`);
-    }
-  } catch (error) {
-    console.error("Room notification webhook failed", error);
-    if (me?.uid === senderId) {
-      let alreadyShown = notifErrorShownInMemory;
-      try {
-        alreadyShown = alreadyShown || !!localStorage.getItem("notif_error_shown_once");
-      } catch (storageError) {
-        console.error("Could not read the notification warning state", storageError);
-      }
-      if (!alreadyShown) {
-        notifErrorShownInMemory = true;
-        try { localStorage.setItem("notif_error_shown_once", "true"); }
-        catch (storageError) { console.error("Could not save the notification warning state", storageError); }
-        notice("تم إرسال الرسالة، لكن تعذّر إرسال إشعار الغرفة.", true);
-      }
-    }
-  }
+  } catch {}
 }
 
 /* Owner identity: the verified Google account with this email becomes the Owner.
@@ -1544,7 +1500,6 @@ function createMessage(extra, customSender) {
 
 async function post(extra, customSender = null) {
   if (!me || !canSendMessage(customSender)) return false;
-  const senderId = me.uid;
   const message = createMessage(extra, customSender);
   try {
     await push(ref(db, "messages"), message);
@@ -1554,7 +1509,8 @@ async function post(extra, customSender = null) {
     notice("تعذّر إرسال الرسالة. راجع قواعد قاعدة البيانات.", true);
     return false;
   }
-  void sendRoomNotification(message, senderId);
+  const body = notificationBody(message);
+  if (body) void sendPushNotification(message.name || "مستخدم", body);
   return true;
 }
 /* ---------- Owner & admin system ---------- */
