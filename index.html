@@ -63,9 +63,22 @@ button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
 header{display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;flex:none;background:var(--panel);padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
 .gicon{width:40px;height:40px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:none}
 .gicon svg{width:22px;height:22px;fill:#fff}
+#roomMeta{position:relative;flex:0 1 auto;min-width:0;max-width:min(360px,42vw)}
 .ttl{font-weight:700;line-height:1.2}
 .sub{font-size:.78rem;color:var(--muted)}
-#sub{height:1.2em;min-height:1.2em;line-height:1.2;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sub{position:relative;display:flex;align-items:center;gap:6px;height:1.2em;min-height:1.2em;line-height:1.2;max-width:100%;min-width:0;overflow:visible;white-space:nowrap}
+#presenceText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#onlineMembersToggle{flex:none;padding:2px 6px;border:1px solid #ffffff14;border-radius:12px;background:var(--field);color:var(--text);font:inherit;line-height:1.2;cursor:pointer}
+#onlineMembersToggle:hover,#onlineMembersToggle[aria-expanded="true"]{background:#34464f}
+#onlineMembersPopover{position:absolute;z-index:45;top:calc(100% + 10px);right:0;width:min(280px,calc(100vw - 24px));max-height:min(42vh,340px);overflow-y:auto;padding:10px;border:1px solid #34464f;border-radius:14px;background:var(--panel);box-shadow:0 10px 32px #000b;color:var(--text)}
+.online-members-title{margin:0 0 7px;font-size:.82rem;color:var(--muted)}
+.online-member{display:flex;align-items:center;gap:9px;min-width:0;padding:7px 4px;border-bottom:1px solid #ffffff0d}
+.online-member:last-child{border-bottom:0}
+.online-member .av{width:30px;height:30px;font-size:.78rem}
+.online-member-info{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.online-member-name{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.86rem}
+.online-role{font-size:.65rem}
+.online-members-empty{padding:10px 4px;color:var(--muted);font-size:.82rem}
 .sp{flex:1}
 #meName{font-size:.88rem;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #meName:disabled{opacity:.55;cursor:not-allowed}
@@ -74,7 +87,7 @@ header{display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;flex:
 #notificationBtn:disabled{background:var(--me);cursor:default}
 #logout{background:var(--field);padding:8px 14px;border-radius:18px;font-size:.85rem;transition:background .15s}
 #logout:hover{background:#34464f}
-@media(max-width:520px){#meName{max-width:86px;font-size:.76rem}#sub{max-width:58vw}}
+@media(max-width:520px){#roomMeta{max-width:42vw}#meName{max-width:86px;font-size:.76rem}#sub{max-width:100%}}
 
 /* Messages */
 #msgs{flex:1;min-width:0;min-height:0;width:100%;max-width:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;touch-action:pan-y;padding:16px 12px;display:flex;flex-direction:column;gap:8px;background:radial-gradient(circle at 20% 10%,#10222b,transparent 45%),var(--bg);scrollbar-width:thin;scrollbar-color:#374248 transparent}
@@ -328,7 +341,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 <div id="app" hidden>
   <header>
     <div class="gicon"><svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg></div>
-    <div><div class="ttl">دردشة المجموعة</div><div class="sub" id="sub">غرفة عامة</div></div>
+    <div id="roomMeta"><div class="ttl">دردشة المجموعة</div><div class="sub" id="sub"><span id="presenceText">غرفة عامة · 0 متصل</span><button id="onlineMembersToggle" type="button" aria-label="عرض الأعضاء المتصلين" aria-controls="onlineMembersPopover" aria-expanded="false" title="عرض الأعضاء المتصلين">👥</button><div id="onlineMembersPopover" hidden><div class="online-members-title">المتصلون الآن</div><div id="onlineMembersList" role="list"></div></div></div></div>
     <div class="sp"></div>
     <button id="meName" type="button"></button>
     <button id="profileBtn" type="button" aria-label="تغيير الصورة الشخصية" title="تغيير الصورة الشخصية"></button>
@@ -745,7 +758,7 @@ let messageReadObserver = null, readReceiptRuleWarningShown = false;
 let unreadMessages = 0;
 let replyTo = null;
 let ownerUid = null, usersMap = {}, settings = {}, emails = {}, offMsgs = null, offEmails = null, offPresence = null;
-let presenceMap = {}, typingTimer = null, presenceBaseText = "غرفة عامة", presenceSessionId = null, restoringDraft = false;
+let presenceMap = {}, typingTimer = null, presenceBaseText = "غرفة عامة", presenceSessionId = null, presenceHeartbeatTimer = null, presenceExpiryTimer = null, restoringDraft = false;
 const MESSAGE_PAGE_SIZE = 80;
 let oldestMessageKey = null, newestMessageKey = null, hasOlderMessages = false, loadingOlderMessages = false, initialMessagesReady = false, offMessagePages = [];
 const CACHED_SESSION_KEY = "cached_user_session";
@@ -884,30 +897,112 @@ function showCachedSession() {
 
 function setPresenceState(partial) {
   if (!me || !presenceSessionId) return;
-  const uid = me.uid;
-  set(ref(db, `presence/${uid}/${presenceSessionId}`), {
-    online: true,
-    typing: false,
-    recording: false,
-    name: (usersMap[uid] || {}).customName || nameOf(me),
+  set(ref(db, `presence/${me.uid}/${presenceSessionId}`), {
+    ...presenceRecord(me),
     ...partial
   }).catch(error => console.error("Could not update presence", error));
 }
+
+function presenceMetadata(user) {
+  const profile = usersMap[user.uid] || {};
+  const isVerifiedOwner = user.emailVerified && (user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
+  return {
+    name: profile.customName || nameOf(user),
+    photoURL: photoOf(profile) || user.photoURL || "",
+    role: ownerUid === user.uid || isVerifiedOwner ? "owner" : profile.role || "member",
+    lastSeen: serverTimestamp()
+  };
+}
+
+function presenceRecord(user) {
+  return { online: true, typing: false, recording: false, ...presenceMetadata(user) };
+}
+
+function refreshCurrentPresence() {
+  if (!me || !presenceSessionId) return;
+  update(ref(db, `presence/${me.uid}/${presenceSessionId}`), presenceMetadata(me))
+    .catch(error => console.error("Could not refresh current presence metadata", error));
+}
+
 showCachedSession();
 
+const PRESENCE_MAX_AGE_MS = 75_000;
+function activePresenceSessions() {
+  const now = Date.now();
+  return Object.entries(presenceMap || {}).flatMap(([uid, sessions]) => {
+    const states = sessions && typeof sessions === "object" && ("online" in sessions || "lastSeen" in sessions)
+      ? [sessions]
+      : Object.values(sessions || {});
+    return states
+      .filter(state => state && state.online === true && Number.isFinite(Number(state.lastSeen)) && now - Number(state.lastSeen) <= PRESENCE_MAX_AGE_MS)
+      .map(state => ({ uid, state, lastSeen: Number(state.lastSeen) }));
+  });
+}
+
+function renderOnlineMembers(activeSessions) {
+  const latestByUser = new Map();
+  activeSessions.forEach(session => {
+    const previous = latestByUser.get(session.uid);
+    if (!previous || session.lastSeen > previous.lastSeen) latestByUser.set(session.uid, session);
+  });
+  const members = [...latestByUser.values()].map(({ uid, state }) => {
+    const profile = usersMap[uid] || {};
+    const role = uid === ownerUid || state.role === "owner" ? "owner" : profile.role || state.role || "member";
+    return {
+      uid,
+      name: profile.customName || state.name || profile.name || "عضو",
+      profile: { ...profile, photoURL: photoOf(profile) || state.photoURL || "" },
+      role
+    };
+  }).sort((a, b) => (a.role === "owner" ? -1 : b.role === "owner" ? 1 : a.role === "admin" ? -1 : b.role === "admin" ? 1 : a.name.localeCompare(b.name, "ar")));
+
+  const list = $("onlineMembersList");
+  list.replaceChildren();
+  if (!members.length) {
+    list.append(el("div", "online-members-empty", "لا يوجد أعضاء متصلون حالياً"));
+    return members.length;
+  }
+  members.forEach(member => {
+    const row = el("div", "online-member");
+    const info = el("div", "online-member-info");
+    info.append(el("span", "online-member-name", member.name));
+    if (member.role === "owner") info.append(el("span", "bdg owner online-role", "الأونر"));
+    else if (member.role === "admin") info.append(el("span", "bdg admin online-role", "أدمن"));
+    row.append(avatar(member.name, member.profile), info);
+    list.append(row);
+  });
+  return members.length;
+}
+
 function renderPresenceStatus() {
-  const onlineUsers = Object.entries(presenceMap).filter(([, sessions]) =>
-    sessions && (sessions.online || Object.values(sessions).some(session => session && session.online))
-  );
-  const activity = Object.entries(presenceMap).flatMap(([uid, sessions]) => {
-    const states = sessions && sessions.online ? [sessions] : Object.values(sessions || {});
-    return states.filter(state => uid !== me?.uid && state && state.online && (state.typing || state.recording));
-  })[0];
+  const activeSessions = activePresenceSessions();
+  const onlineCount = renderOnlineMembers(activeSessions);
+  const activity = activeSessions.find(({ uid, state }) => uid !== me?.uid && (state.typing || state.recording))?.state;
   const text = activity
     ? (activity.recording ? `${activity.name || "عضو"} يسجل مقطعاً صوتياً...` : `${activity.name || "عضو"} يكتب الآن...`)
     : "";
-  $("sub").textContent = `${presenceBaseText} · ${onlineUsers.length} متصل${text ? " · " + text : ""}`;
+  $("presenceText").textContent = `${presenceBaseText} · ${onlineCount} متصل${text ? " · " + text : ""}`;
 }
+
+$("onlineMembersToggle").addEventListener("click", event => {
+  event.stopPropagation();
+  const popover = $("onlineMembersPopover");
+  popover.hidden = !popover.hidden;
+  $("onlineMembersToggle").setAttribute("aria-expanded", String(!popover.hidden));
+});
+document.addEventListener("pointerdown", event => {
+  const popover = $("onlineMembersPopover"), toggle = $("onlineMembersToggle");
+  if (!popover.hidden && !popover.contains(event.target) && !toggle.contains(event.target)) {
+    popover.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !$("onlineMembersPopover").hidden) {
+    $("onlineMembersPopover").hidden = true;
+    $("onlineMembersToggle").setAttribute("aria-expanded", "false");
+  }
+});
 
 function notice(text, isError = false) {
   const stack = $("toastStack");
@@ -1112,6 +1207,8 @@ notificationBtn.onclick = async () => {
 function enter(user) {
   if (stopListening) stopListening();
   stopListening = null;
+  clearInterval(presenceHeartbeatTimer); presenceHeartbeatTimer = null;
+  clearInterval(presenceExpiryTimer); presenceExpiryTimer = null;
   authGeneration++;
   window._loginTs = Date.now();
   if (me) {
@@ -1154,6 +1251,7 @@ function enter(user) {
     console.error("Could not load presence", error);
     notice("تعذّر تحميل حالة الاتصال. تحقق من قواعد قاعدة البيانات.");
   });
+  presenceExpiryTimer = setInterval(renderPresenceStatus, 15_000);
   stopListening = watchAll();
   if (matchMedia("(pointer:fine)").matches) inp.focus();
 }
@@ -1161,6 +1259,8 @@ function enter(user) {
 function leave() {
   clearCachedSession();
   clearTimeout(typingTimer); typingTimer = null;
+  clearInterval(presenceHeartbeatTimer); presenceHeartbeatTimer = null;
+  clearInterval(presenceExpiryTimer); presenceExpiryTimer = null;
   if (me && presenceSessionId) {
     remove(ref(db, `presence/${me.uid}/${presenceSessionId}`)).catch(error => console.error("Could not clear presence", error));
   }
@@ -1633,7 +1733,14 @@ function registerMe(u) {
   onDisconnect(presenceRef).remove()
     .then(() => {
       if (session !== authGeneration || me?.uid !== u.uid) return;
-      return set(presenceRef, { online: true, typing: false, recording: false, name: (usersMap[u.uid] || {}).customName || nameOf(u) });
+      return set(presenceRef, presenceRecord(u));
+    })
+    .then(() => {
+      if (session !== authGeneration || me?.uid !== u.uid) return;
+      presenceHeartbeatTimer = setInterval(() => {
+        if (session !== authGeneration || me?.uid !== u.uid) return;
+        update(presenceRef, presenceMetadata(u)).catch(error => console.error("Could not refresh presence heartbeat", error));
+      }, 25_000);
     })
     .catch(error => console.error("Could not register presence", error));
   if (u.email) set(ref(db, "emails/" + u.uid), u.email).catch(error => {
@@ -1661,11 +1768,13 @@ function watchAll() {
           if (me?.uid === ownerCandidate) notice("تعذّر تسجيل حساب الأونر.");
         });
       }
+      refreshCurrentPresence();
       applyState();
     }, onError),
     onValue(ref(db, "users"), s => {
       if (!current()) return;
       usersMap = s.val() || {};
+      refreshCurrentPresence();
       refreshMentionPattern();
       applyState();
     }, onError),
@@ -1969,7 +2078,6 @@ function applyState() {
   if (typeof my.muted === "number" && my.muted > Date.now()) muteTimer = setInterval(checkLock, 1000);
 
   const slowTxt = settings.slowMode ? ` · 🐢 ${settings.slowMode}ث` : "";
-  $("sub").textContent = (locked ? "غرفة عامة · 🔒 مقفلة" : "غرفة عامة") + slowTxt;
   presenceBaseText = (locked ? "غرفة عامة · 🔒 مقفلة" : "غرفة عامة") + slowTxt;
   $("meName").textContent = my.customName || nameOf(me);
   $("meName").disabled = !canChangeOwnName();
