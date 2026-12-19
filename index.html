@@ -2357,7 +2357,6 @@ $("ownerProfileFile").onchange = event => {
   if (file && uid) void saveProfileImage(uid, file, () => isOwner() && !!usersMap[uid]);
 };
 
-const MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024;
 const CLOUDINARY_UPLOAD_URL = "https://api.cloudinary.com/v1_1/qqxkpmx6/auto/upload";
 const CLOUDINARY_UPLOAD_PRESET = "chat_preset";
 let attachmentUploading = false;
@@ -2431,8 +2430,10 @@ async function uploadAttachment(file) {
     notice("يوجد ملف آخر قيد الرفع.", true);
     return;
   }
-  if (file.size > MAX_ATTACHMENT_SIZE) {
-    notice("حجم الملف يتجاوز الحد الأقصى المسموح (25 ميجابايت).", true);
+  const isVideo = file.type.startsWith("video/");
+  const maxFileSize = isVideo ? 60 * 1024 * 1024 : 10 * 1024 * 1024;
+  if (file.size > maxFileSize) {
+    notice("الحد الأقصى المسموح: 60 ميجابايت للفيديو و10 ميجابايت للملفات والصور.", true);
     return;
   }
   const uid = me.uid, generation = authGeneration;
@@ -2455,7 +2456,7 @@ async function uploadAttachment(file) {
     }
     setAttachmentProgress("جارٍ إرسال الملف إلى الدردشة…", 100);
     const message = {
-      type: isImage ? "image" : file.type.startsWith("video/") ? "video" : "file",
+      type: isImage ? "image" : isVideo ? "video" : "file",
       url: uploaded.secure_url, fileName: file.name.slice(0, 255),
       fileSize: Number(uploaded.bytes) || payload.size,
       mimeType: payload.type || file.type || "application/octet-stream"
