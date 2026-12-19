@@ -6,6 +6,16 @@
 <meta name="theme-color" content="#202c33">
 <title>دردشة المجموعة</title>
 <link rel="manifest" href="manifest.json">
+<script>
+try {
+  const cachedSession = JSON.parse(localStorage.getItem("cached_user_session") || "null");
+  if (cachedSession && typeof cachedSession.uid === "string" && cachedSession.uid) {
+    document.documentElement.classList.add("cached-session");
+  }
+} catch (error) {
+  console.warn("Could not read the cached user session", error);
+}
+</script>
 <script src="https://js.pusher.com/beams/2.1.0/push-notifications-cdn.js" integrity="sha384-FQTDI021oSQViqRccj68+K/7qpj140DC1PB4GVFDs/MjNPD1GXXex8LfGlr23K5r" crossorigin="anonymous" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
@@ -15,6 +25,8 @@
 html,body{height:100%}
 body{font-family:Tajawal,"Segoe UI",Tahoma,system-ui,sans-serif;background:#060b0e;color:var(--text);-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
+html.cached-session #login{display:none!important}
+html.cached-session #app{display:flex!important}
 button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
@@ -39,6 +51,7 @@ header{display:flex;align-items:center;gap:12px;background:var(--panel);padding:
 .gicon svg{width:22px;height:22px;fill:#fff}
 .ttl{font-weight:700;line-height:1.2}
 .sub{font-size:.78rem;color:var(--muted)}
+#sub{max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp{flex:1}
 #meName{font-size:.88rem;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #notificationBtn{width:40px;height:40px;border-radius:50%;background:var(--field);display:grid;place-items:center;flex:none}
@@ -46,7 +59,7 @@ header{display:flex;align-items:center;gap:12px;background:var(--panel);padding:
 #notificationBtn:disabled{background:var(--me);cursor:default}
 #logout{background:var(--field);padding:8px 14px;border-radius:18px;font-size:.85rem;transition:background .15s}
 #logout:hover{background:#34464f}
-@media(max-width:520px){#meName{display:none}}
+@media(max-width:520px){#meName{max-width:86px;font-size:.76rem}#sub{max-width:58vw}}
 
 /* Messages */
 #msgs{flex:1;overflow-y:auto;padding:16px 12px;display:flex;flex-direction:column;gap:8px;background:radial-gradient(circle at 20% 10%,#10222b,transparent 45%),var(--bg);scrollbar-width:thin;scrollbar-color:#374248 transparent}
@@ -62,6 +75,8 @@ header{display:flex;align-items:center;gap:12px;background:var(--panel);padding:
 .tx{white-space:pre-wrap;line-height:1.55;font-size:.97rem}
 .tm{font-size:.68rem;color:var(--muted);text-align:left;margin-top:2px}
 .sys{align-self:center;background:#182229;color:#ffd279;font-size:.82rem;padding:6px 14px;border-radius:8px;text-align:center}
+.history-loader{font-size:.76rem;padding:4px 10px}
+#swUpdateToast{position:fixed;z-index:100;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:12px 18px;border:1px solid var(--accent);border-radius:14px;background:var(--panel);color:var(--text);text-align:center;box-shadow:0 8px 28px #000b}
 
 /* Composer */
 #replybar{display:flex;align-items:center;gap:10px;background:var(--panel);padding:8px 14px;border-top:1px solid #2f3b43}
@@ -110,9 +125,19 @@ textarea::placeholder{color:var(--muted)}
 #menu button{font-size:1.35rem;width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
 #menu button:hover{background:var(--field)}
 #menu svg{width:20px;height:20px;fill:var(--muted)}
+#reactionPop{position:fixed;z-index:25;width:min(280px,calc(100vw - 16px));max-height:260px;overflow-y:auto;background:var(--panel);border:1px solid #34464f;border-radius:12px;padding:8px;box-shadow:0 8px 24px #000a}
+.reaction-title{display:block;color:#7fe0c8;padding:4px 6px}
+.react-person{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px}
+.react-person .av{width:28px;height:28px;font-size:.75rem}
+.react-person b{font-size:.86rem}
+.reaction-empty{color:var(--muted);text-align:center;padding:8px}
+.mute-badge{background:#4a1d24;color:#ffb3bc;border-color:#f15c6d!important}
+#profileBtn{width:40px;height:40px;border-radius:50%;background:var(--field);display:grid;place-items:center;flex:none}
+#profileBtn:hover{background:#34464f}
+#profileBtn img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 #lb{position:fixed;inset:0;z-index:30;background:#000d;display:grid;place-items:center;cursor:zoom-out}
 #lb img{max-width:95vw;max-height:90dvh;border-radius:6px}
-.flash .bub{animation:fl 1.2s}
+.flash .bub{animation:fl 1.5s}
 @keyframes fl{30%{filter:brightness(1.7)}}
 /* Owner & admin system */
 .bdg{font-size:.68rem;font-weight:700;padding:1px 8px;border:1px solid;border-radius:10px;white-space:nowrap;line-height:1.5}
@@ -184,15 +209,16 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
     <div class="gicon"><svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg></div>
     <div><div class="ttl">دردشة المجموعة</div><div class="sub" id="sub">غرفة عامة</div></div>
     <div class="sp"></div>
-    <span id="meName"></span>
-    <div id="meSlot"></div>
+    <button id="meName" type="button"></button>
+    <button id="profileBtn" type="button" aria-label="تغيير الصورة الشخصية" title="تغيير الصورة الشخصية"></button>
+    <input id="profileFile" type="file" accept="image/*" hidden>
     <button id="notificationBtn" type="button" aria-label="تفعيل الإشعارات" title="تفعيل الإشعارات" hidden>🔔</button>
     <button id="ownerBtn" class="obtn" type="button" hidden>👑 لوحة الأونر</button>
     <button id="logout" type="button">تسجيل الخروج</button>
   </header>
     <div id="annbar" hidden><span id="annTxt"></span><button id="annX" type="button" hidden>✕</button></div>
   <div id="pinbar" hidden><button id="pinMain" type="button"><span aria-hidden="true">📌</span><span class="pt"><b id="pinName"></b><span id="pinTxt"></span></span></button><button id="unpin" class="ib" type="button" aria-label="إلغاء التثبيت" hidden>✕</button></div>
-  <div id="msgs" aria-live="polite"><div id="empty" class="sys">لا توجد رسائل بعد. اكتب أول رسالة 👋</div></div>
+  <div id="msgs" aria-live="polite"><div id="historyLoader" class="sys history-loader" hidden>جارٍ تحميل رسائل أقدم…</div><div id="empty" class="sys">لا توجد رسائل بعد. اكتب أول رسالة 👋</div></div>
   <div id="lockbar" class="sys" hidden></div>
   <div id="replybar" hidden><div><b id="rpName"></b><span id="rpTxt"></span></div><button id="rpX" class="ib" type="button" aria-label="إلغاء الرد">✕</button></div>
   <div id="emo" hidden></div>
@@ -211,6 +237,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 </div>
 
 <div id="menu" hidden><button id="rep" type="button" aria-label="رد"><svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg></button></div>
+<div id="reactionPop" hidden></div>
 <div id="lb" hidden><img alt=""></div>
 
 <main id="banned" hidden>
@@ -252,6 +279,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
     <button class="gbtn" onclick="document.getElementById('alertModal').hidden=true">حسناً</button>
   </div>
 </div>
+<div id="swUpdateToast" role="status" aria-live="polite" hidden>يتوفر تحديث جديد للتطبيق! جاري التحديث...</div>
 <div id="bd" hidden>
   <div id="permModal" hidden style="position:fixed;inset:0;z-index:55;background:#000b;display:grid;place-items:center;padding:16px">
   <div class="bdbox">
@@ -277,7 +305,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, push, query, limitToLast, onChildAdded, onChildChanged, onChildRemoved, onValue, set, update, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, push, query, orderByKey, limitToLast, endBefore, startAt, endAt, get, onChildAdded, onChildChanged, onChildRemoved, onValue, set, update, remove, serverTimestamp, onDisconnect } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const PUSHER_BEAMS_INSTANCE_ID = "d0d84506-a493-4a44-8c5c-6adc6b1c3b9f";
 const NOTIFICATION_WEBHOOK_URL = "https://hook.eu1.make.com/698ajd2ihdi9cq27zdt5w7pm3lc9tp6u";
@@ -289,21 +317,83 @@ const pusherSdkReady = new Promise(resolve => {
   if (document.readyState === "complete") resolve();
   else window.addEventListener("load", resolve, { once: true });
 });
+let serviceWorkerRegistrationPromise = null, swReloadScheduled = false;
+let hadServiceWorkerController = "serviceWorker" in navigator && !!navigator.serviceWorker.controller;
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadServiceWorkerController) {
+      hadServiceWorkerController = true;
+      return;
+    }
+    scheduleServiceWorkerReload();
+  });
+}
 if (!NOTIFICATION_WEBHOOK_URL) {
   console.warn("Set NOTIFICATION_WEBHOOK_URL to enable room notifications.");
+}
+
+function scheduleServiceWorkerReload() {
+  if (swReloadScheduled) return;
+  swReloadScheduled = true;
+  const toast = document.getElementById("swUpdateToast");
+  if (toast) toast.hidden = false;
+  setTimeout(() => window.location.reload(), 1000);
+}
+
+function monitorServiceWorkerRegistration(registration) {
+  const watchInstallingWorker = (worker, isUpdate) => {
+    if (!worker || !isUpdate) return;
+    const checkState = () => {
+      if (worker.state === "installed" && navigator.serviceWorker.controller) {
+        scheduleServiceWorkerReload();
+      }
+    };
+    worker.addEventListener("statechange", checkState);
+    checkState();
+  };
+  if (registration.waiting && navigator.serviceWorker.controller) scheduleServiceWorkerReload();
+  registration.addEventListener("updatefound", () => {
+    watchInstallingWorker(registration.installing, !!registration.active);
+  });
+  watchInstallingWorker(registration.installing, !!registration.active);
+}
+
+async function registerAppServiceWorker() {
+  if (!("serviceWorker" in navigator)) throw new Error("Service workers are not supported by this browser");
+  const registration = await navigator.serviceWorker.register(
+    new URL("./service-worker.js", import.meta.url),
+    { scope: new URL("./", import.meta.url).pathname, updateViaCache: "none" }
+  );
+  monitorServiceWorkerRegistration(registration);
+  try {
+    await registration.update();
+  } catch (error) {
+    console.warn("Could not check for a service worker update", error);
+  }
+  return registration;
+}
+
+function getAppServiceWorkerRegistration() {
+  if (!serviceWorkerRegistrationPromise) {
+    serviceWorkerRegistrationPromise = registerAppServiceWorker().catch(error => {
+      serviceWorkerRegistrationPromise = null;
+      throw error;
+    });
+  }
+  return serviceWorkerRegistrationPromise;
+}
+
+function checkForServiceWorkerUpdate() {
+  void getAppServiceWorkerRegistration()
+    .then(registration => registration.update())
+    .catch(error => console.warn("Could not request a service worker update", error));
 }
 
 function getBeamsClient() {
   if (!beamsClientPromise) {
     const initialization = (async () => {
       await pusherSdkReady;
-      if (!("serviceWorker" in navigator)) {
-        throw new Error("Service workers are not supported by this browser");
-      }
-      const serviceWorkerRegistration = await navigator.serviceWorker.register(
-        new URL("./service-worker.js", import.meta.url),
-        { scope: new URL("./", import.meta.url).pathname }
-      );
+      const serviceWorkerRegistration = await getAppServiceWorkerRegistration();
       const client = new PusherPushNotifications.Client({
         instanceId: PUSHER_BEAMS_INSTANCE_ID,
         serviceWorkerRegistration
@@ -384,6 +474,9 @@ function subscribeToBeamsUser(uid) {
 
 async function sendRoomNotification(message, senderId) {
   if (message.toUid || !NOTIFICATION_WEBHOOK_URL) return;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  if (localStorage.getItem("notif_quota_blocked_date") === today) return;
 
   let body = message.text || "رسالة جديدة";
   if (message.type === "image") body = "📷 صورة";
@@ -400,11 +493,18 @@ async function sendRoomNotification(message, senderId) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
-    if (!response.ok) throw new Error(`Notification webhook returned ${response.status}`);
+    if (!response.ok) {
+      const errorBody = response.status === 429 ? "" : await response.text();
+      if (response.status === 429 || /quota|rate.?limit|too many requests/i.test(errorBody)) {
+        localStorage.setItem("notif_quota_blocked_date", today);
+      }
+      throw new Error(`Notification webhook returned ${response.status}`);
+    }
   } catch (error) {
     console.error("Room notification webhook failed", error);
-    if (me?.uid === senderId) {
+    if (me?.uid === senderId && !localStorage.getItem("notif_error_shown_once")) {
       notice("تم إرسال الرسالة، لكن تعذّر إرسال إشعار الغرفة.");
+      localStorage.setItem("notif_error_shown_once", "true");
     }
   }
 }
@@ -432,15 +532,32 @@ const firebaseConfig = {
 /* ============================================================ */
 
 const $ = id => document.getElementById(id);
-const loginBtn = $("loginBtn"), errEl = $("err"), box = $("msgs"), empty = $("empty"), inp = $("inp");
+const loginBtn = $("loginBtn"), errEl = $("err"), box = $("msgs"), empty = $("empty"), historyLoader = $("historyLoader"), inp = $("inp");
 const configured = !firebaseConfig.apiKey.startsWith("YOUR_");
 let auth, db, me = null, stopListening = null, ready = false;
 let authGeneration = 0;
 const rows = new Map();
 let replyTo = null;
-let ownerUid = null, usersMap = {}, settings = {}, emails = {}, offMsgs = null, offEmails = null;
-const menu = $("menu"), lb = $("lb"), emo = $("emo"), replybar = $("replybar"), composer = $("form"), panel = $("panel");
+let ownerUid = null, usersMap = {}, settings = {}, emails = {}, offMsgs = null, offEmails = null, offPresence = null;
+let presenceMap = {}, typingTimer = null, presenceBaseText = "غرفة عامة", presenceSessionId = null, restoringDraft = false;
+const MESSAGE_PAGE_SIZE = 80;
+let oldestMessageKey = null, newestMessageKey = null, hasOlderMessages = false, loadingOlderMessages = false, initialMessagesReady = false, offMessagePages = [];
+const CACHED_SESSION_KEY = "cached_user_session";
+const menu = $("menu"), lb = $("lb"), emo = $("emo"), replybar = $("replybar"), composer = $("form"), panel = $("panel"), reactionPop = $("reactionPop");
 const notificationBtn = $("notificationBtn");
+
+if ("serviceWorker" in navigator) {
+  void getAppServiceWorkerRegistration().catch(error => {
+    console.error("Could not register the app service worker", error);
+  });
+  window.addEventListener("focus", checkForServiceWorkerUpdate);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkForServiceWorkerUpdate();
+  });
+  setInterval(() => {
+    if (document.visibilityState === "visible") checkForServiceWorkerUpdate();
+  }, 10 * 60 * 1000);
+}
 
 if (!configured) {
   errEl.textContent = "⚠️ افتح الملف وضع إعدادات Firebase الخاصة بك داخل firebaseConfig أولاً.";
@@ -474,6 +591,99 @@ function avatar(name, photo) {            // letter first, photo replaces it onc
     i.src = photo;
   }
   return d;
+}
+
+function readCachedSession() {
+  try {
+    const raw = localStorage.getItem(CACHED_SESSION_KEY);
+    if (!raw) return null;
+    const cached = JSON.parse(raw);
+    if (!cached || typeof cached.uid !== "string" || !cached.uid) throw new Error("Invalid cached user session");
+    const photo = typeof cached.photo === "string" && (/^https?:\/\//i.test(cached.photo) || /^data:image\//i.test(cached.photo))
+      ? cached.photo
+      : "";
+    return {
+      uid: cached.uid,
+      name: typeof cached.name === "string" && cached.name ? cached.name : "مستخدم",
+      photo,
+      role: typeof cached.role === "string" ? cached.role : "member"
+    };
+  } catch (error) {
+    console.warn("Discarding an invalid cached user session", error);
+    clearCachedSession();
+    return null;
+  }
+}
+
+function clearCachedSession() {
+  try {
+    localStorage.removeItem(CACHED_SESSION_KEY);
+  } catch (error) {
+    console.warn("Could not clear the cached user session", error);
+  }
+  document.documentElement.classList.remove("cached-session");
+}
+
+function saveCachedSession(user) {
+  if (!user || !me || user.uid !== me.uid) return;
+  const profile = usersMap[user.uid] || {};
+  const cached = {
+    uid: user.uid,
+    name: profile.customName || nameOf(user),
+    photo: profile.photo || user.photoURL || "",
+    role: isOwner() ? "owner" : profile.role || "member"
+  };
+  try {
+    localStorage.setItem(CACHED_SESSION_KEY, JSON.stringify(cached));
+  } catch (error) {
+    console.warn("Could not save the cached user session", error);
+  }
+}
+
+function showCachedSession() {
+  const cached = readCachedSession();
+  if (!cached || !configured) {
+    document.documentElement.classList.remove("cached-session");
+    return false;
+  }
+  $("login").hidden = true;
+  $("app").hidden = false;
+  $("meName").textContent = cached.name;
+  $("profileBtn").replaceChildren(avatar(cached.name, cached.photo));
+  composer.hidden = true;
+  $("lockbar").textContent = "جارٍ التحقق من الجلسة...";
+  $("lockbar").hidden = false;
+  historyLoader.hidden = true;
+  empty.hidden = true;
+  box.replaceChildren(historyLoader, el("div", "sys", "جارٍ استعادة المحادثة..."));
+  return true;
+}
+
+function setPresenceState(partial) {
+  if (!me || !presenceSessionId) return;
+  const uid = me.uid;
+  set(ref(db, `presence/${uid}/${presenceSessionId}`), {
+    online: true,
+    typing: false,
+    recording: false,
+    name: (usersMap[uid] || {}).customName || nameOf(me),
+    ...partial
+  }).catch(error => console.error("Could not update presence", error));
+}
+showCachedSession();
+
+function renderPresenceStatus() {
+  const onlineUsers = Object.entries(presenceMap).filter(([, sessions]) =>
+    sessions && (sessions.online || Object.values(sessions).some(session => session && session.online))
+  );
+  const activity = Object.entries(presenceMap).flatMap(([uid, sessions]) => {
+    const states = sessions && sessions.online ? [sessions] : Object.values(sessions || {});
+    return states.filter(state => uid !== me?.uid && state && state.online && (state.typing || state.recording));
+  })[0];
+  const text = activity
+    ? (activity.recording ? `${activity.name || "عضو"} يسجل مقطعاً صوتياً...` : `${activity.name || "عضو"} يكتب الآن...`)
+    : "";
+  $("sub").textContent = `${presenceBaseText} · ${onlineUsers.length} متصل${text ? " · " + text : ""}`;
 }
 
 function notice(text) {
@@ -526,6 +736,7 @@ loginBtn.onclick = async () => {
   } finally { loginBtn.disabled = false; }
 };
 function signOutSafely() {
+ clearCachedSession();
  return signOut(auth).catch(error => {
    console.error("Could not sign out", error);
    if (me) notice("تعذّر تسجيل الخروج.");
@@ -585,13 +796,26 @@ function enter(user) {
   authGeneration++;
   window._loginTs = Date.now();
   if (me) {
+    if (presenceSessionId) remove(ref(db, `presence/${me.uid}/${presenceSessionId}`))
+      .catch(error => console.error("Could not clear previous presence", error));
     stopRec(false); closeMenu(); cancelReply();
     if (playing) { playing.pause(); playing.currentTime = 0; playing = null; }
   }
+  clearTimeout(typingTimer); typingTimer = null;
   me = user; ready = false; lastSentAt = 0;
+  presenceSessionId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  document.documentElement.classList.remove("cached-session");
   $("login").hidden = true; $("app").hidden = false;
-  $("meName").textContent = nameOf(user);
-  $("meSlot").replaceChildren(avatar(nameOf(user), user.photoURL));
+  $("meName").textContent = (usersMap[user.uid] || {}).customName || nameOf(user);
+  const profile = usersMap[user.uid] || {};
+  $("profileBtn").replaceChildren(avatar(profile.customName || nameOf(user), profile.photo || user.photoURL));
+  saveCachedSession(user);
+  const savedDraft = localStorage.getItem(`chat_draft_${user.uid}`) || "";
+  restoringDraft = true;
+  inp.value = savedDraft;
+  inp.dispatchEvent(new Event("input"));
+  restoringDraft = false;
+  clearTimeout(typingTimer); typingTimer = null;
 
   updateNotificationButton();
   if ("Notification" in window && Notification.permission === "granted") {
@@ -600,13 +824,32 @@ function enter(user) {
     console.warn("This browser does not support web notifications.");
   }
   registerMe(user);
+  const presenceSession = authGeneration;
+  if (offPresence) { offPresence(); offPresence = null; }
+  offPresence = onValue(ref(db, "presence"), s => {
+    if (presenceSession !== authGeneration || !me) return;
+    presenceMap = s.val() || {};
+    renderPresenceStatus();
+  }, error => {
+    if (presenceSession !== authGeneration || !me) return;
+    console.error("Could not load presence", error);
+    notice("تعذّر تحميل حالة الاتصال. تحقق من قواعد قاعدة البيانات.");
+  });
   stopListening = watchAll();
   inp.focus();
 }
 
 function leave() {
+  clearCachedSession();
+  clearTimeout(typingTimer); typingTimer = null;
+  if (me && presenceSessionId) {
+    remove(ref(db, `presence/${me.uid}/${presenceSessionId}`)).catch(error => console.error("Could not clear presence", error));
+  }
+  if (offPresence) { offPresence(); offPresence = null; }
+  presenceMap = {};
   if (stopListening) stopListening();
   stopListening = null; authGeneration++; me = null; lastSentAt = 0;
+  presenceSessionId = null;
   clearInterval(muteTimer); muteTimer = null;
   stopRec(false); closeMenu(); cancelReply(); rows.clear(); emo.hidden = true;
   if (playing) { playing.pause(); playing.currentTime = 0; playing = null; }
@@ -614,6 +857,10 @@ function leave() {
   $("app").hidden = true; $("login").hidden = false;
   notificationBtn.hidden = true;
 }
+window.addEventListener("beforeunload", () => {
+  if (me && presenceSessionId) remove(ref(db, `presence/${me.uid}/${presenceSessionId}`))
+    .catch(error => console.error("Could not clear presence on page close", error));
+});
 
 /* ---------- Message rendering ---------- */
 const QUICK = ["❤️", "😂", "👍", "😮"];
@@ -692,11 +939,12 @@ function appendMessageDetails(row, bub, message, stick) {
   }
 }
 
-function render(id, message, force, previousId) {
+function render(id, message, force, previousId, preservePosition = false) {
   if (!canRenderMessage(message)) return false;
+  if (rows.has(id)) return false;
   empty.remove();
   const mine = message.uid === me.uid;
-  const stick = force || mine || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const stick = !preservePosition && (force || mine || box.scrollHeight - box.scrollTop - box.clientHeight < 120);
   const row = el("div", "row " + (mine ? "me" : "other")), bubble = el("div", "bub");
   const name = el("div", "nm");
   name.style.color = mine ? "#7fe0c8" : `hsl(${hue(message.uid || "")} 70% 72%)`;
@@ -711,38 +959,99 @@ function render(id, message, force, previousId) {
   row.append(avatar(message.name || "؟", message.photo), bubble);
   const previous = previousId && rows.get(previousId);
   if (previous) previous.row.after(row);
+  else if (historyLoader.parentElement === box) historyLoader.after(row);
   else box.prepend(row);
   const last = !row.nextElementSibling;
   if (stick && last) box.scrollTop = box.scrollHeight;
   rows.set(id, { row, rx: reactions, nm: name, m: message });
   paintName(id);
   paintRx(id);
+  let touchStart = null, suppressClickUntil = 0;
   bubble.onclick = event => {
+    if (Date.now() < suppressClickUntil) return;
     if (event.target.closest("button,img,.quote")) return;
     if (menuId === id && !menu.hidden) closeMenu();
     else openMenu(id, bubble);
   };
-  bubble.ondblclick = () => { closeMenu(); react(id, QUICK[0]); };
+  bubble.ondblclick = () => { closeMenu(); startReply(id); };
+  bubble.addEventListener("touchstart", event => {
+    const target = event.target;
+    if (target.closest("button,img,.quote")) return;
+    const touch = event.touches[0];
+    if (touch) touchStart = { x: touch.clientX, y: touch.clientY };
+  }, { passive: true });
+  bubble.addEventListener("touchend", event => {
+    if (!touchStart) return;
+    const touch = event.changedTouches[0], start = touchStart;
+    touchStart = null;
+    if (!touch || touch.clientX - start.x < 55 || Math.abs(touch.clientY - start.y) > 70) return;
+    suppressClickUntil = Date.now() + 500;
+    closeMenu();
+    startReply(id);
+    if (navigator.vibrate) navigator.vibrate(30);
+  }, { passive: true });
   return last;
 }
 
 function jump(id) {
   const r = rows.get(id); if (!r) return;
-  r.row.scrollIntoView({ block: "center", behavior: "smooth" });
-  r.row.classList.add("flash"); setTimeout(() => r.row.classList.remove("flash"), 1200);
+  r.row.scrollIntoView({ behavior: "smooth", block: "center" });
+  r.row.classList.add("flash"); setTimeout(() => r.row.classList.remove("flash"), 1500);
 }
 
 /* ---------- Reactions ---------- */
+let reactionHideTimer = null;
+function closeReactionPop() {
+  clearTimeout(reactionHideTimer);
+  reactionPop.hidden = true;
+}
+
+function showReactionDetails(id, anchor) {
+  const message = rows.get(id)?.m;
+  if (!message) return closeReactionPop();
+  const groups = {};
+  Object.entries(message.reactions || {}).forEach(([uid, emoji]) => {
+    (groups[emoji] ||= []).push(uid);
+  });
+  reactionPop.replaceChildren();
+  Object.entries(groups).forEach(([emoji, uids]) => {
+    const title = el("b", "reaction-title", emoji);
+    reactionPop.append(title);
+    uids.forEach(uid => {
+      const user = usersMap[uid] || {};
+      const person = el("div", "react-person");
+      person.append(avatar(user.customName || user.name || "مستخدم", user.photo));
+      person.append(el("b", null, user.customName || user.name || "مستخدم"));
+      reactionPop.append(person);
+    });
+  });
+  if (!Object.keys(groups).length) reactionPop.append(el("div", "reaction-empty", "لا توجد تفاعلات"));
+  reactionPop.hidden = false;
+  const rect = anchor.getBoundingClientRect();
+  const width = reactionPop.offsetWidth, height = reactionPop.offsetHeight;
+  reactionPop.style.left = Math.max(8, Math.min(rect.left, innerWidth - width - 8)) + "px";
+  reactionPop.style.top = (rect.bottom + height + 8 > innerHeight ? Math.max(8, rect.top - height - 6) : rect.bottom + 6) + "px";
+}
+
 function paintRx(id) {
   const r = rows.get(id); if (!r) return;
   const all = r.m.reactions || {}, counts = {};
   Object.values(all).forEach(e => { counts[e] = (counts[e] || 0) + 1; });
   r.rx.replaceChildren(...Object.entries(counts).map(([e, n]) => {
     const c = el("button", "chip" + (all[me.uid] === e ? " on" : ""), n > 1 ? e + " " + n : e);
-    c.type = "button"; c.onclick = () => react(id, e);
+    c.type = "button";
+    c.onmouseenter = () => { clearTimeout(reactionHideTimer); showReactionDetails(id, c); };
+    c.onmouseleave = () => { reactionHideTimer = setTimeout(closeReactionPop, 180); };
+    c.onclick = () => { react(id, e); showReactionDetails(id, c); };
     return c;
   }));
 }
+
+reactionPop.onmouseenter = () => clearTimeout(reactionHideTimer);
+reactionPop.onmouseleave = () => { reactionHideTimer = setTimeout(closeReactionPop, 180); };
+document.addEventListener("click", event => {
+  if (!reactionPop.contains(event.target) && !event.target.closest(".chip")) closeReactionPop();
+});
 
 function react(id, emoji) {                 // same emoji again removes your reaction
   const cur = (rows.get(id)?.m.reactions || {})[me.uid];
@@ -803,7 +1112,7 @@ function createMessage(extra, customSender) {
   } : {
     uid: isAnon ? "anon_" + me.uid : me.uid,
     name: isAnon ? my.anonName : (my.customName || nameOf(me)),
-    photo: isAnon ? "" : (me.photoURL || ""),
+    photo: isAnon ? "" : (my.photo || me.photoURL || ""),
     ts: serverTimestamp(),
     ...extra
   };
@@ -837,10 +1146,21 @@ const flag = (uid, key, val) => set(ref(db, `users/${uid}/${key}`), val).catch(f
 const rulesErr = () => notice("تعذّر تحميل بيانات الإدارة. انشر قواعد قاعدة البيانات الجديدة.");
 
 function registerMe(u) {
-  update(ref(db, "users/" + u.uid), { name: nameOf(u).slice(0, 100), photo: u.photoURL || "", seen: serverTimestamp() }).catch(error => {
+  update(ref(db, "users/" + u.uid), {
+    name: nameOf(u).slice(0, 100),
+    seen: serverTimestamp()
+  }).catch(error => {
     console.error("Could not update the current user's profile", error);
     if (me?.uid === u.uid) notice("تعذّر تحديث بيانات حسابك.");
   });
+  const presenceRef = ref(db, `presence/${u.uid}/${presenceSessionId}`);
+  const session = authGeneration;
+  onDisconnect(presenceRef).remove()
+    .then(() => {
+      if (session !== authGeneration || me?.uid !== u.uid) return;
+      return set(presenceRef, { online: true, typing: false, recording: false, name: (usersMap[u.uid] || {}).customName || nameOf(u) });
+    })
+    .catch(error => console.error("Could not register presence", error));
   if (u.email) set(ref(db, "emails/" + u.uid), u.email).catch(error => {
     console.error("Could not update the owner email index", error);
     if (me?.uid === u.uid) notice("تعذّر تحديث بيانات البريد الإلكتروني.");
@@ -890,8 +1210,9 @@ function startMessages() {
   if (offMsgs) return;
   const session = authGeneration;
   const current = () => session === authGeneration && !!me;
-  ready = false; rows.clear(); box.replaceChildren(empty);
-  const q = query(ref(db, "messages"), limitToLast(50));
+  ready = false; initialMessagesReady = false; hasOlderMessages = false; oldestMessageKey = null; newestMessageKey = null;
+  rows.clear(); historyLoader.hidden = true; empty.hidden = false; box.replaceChildren(historyLoader, empty);
+  const q = query(ref(db, "messages"), orderByKey(), limitToLast(MESSAGE_PAGE_SIZE));
   let errorReported = false;
   const reportError = error => {
     if (!current() || errorReported) return;
@@ -902,27 +1223,117 @@ function startMessages() {
   const a = onChildAdded(q, (snap, prev) => {
     if (!current()) return;
     const m = snap.val();
-    if (render(snap.key, m, !ready, prev) && ready && m.uid !== me.uid) beep();
+    if (!oldestMessageKey || snap.key < oldestMessageKey) oldestMessageKey = snap.key;
+    const isNewMessage = ready && (!newestMessageKey || snap.key > newestMessageKey);
+    if (!newestMessageKey || snap.key > newestMessageKey) newestMessageKey = snap.key;
+    if (render(snap.key, m, !ready, prev) && isNewMessage && m.uid !== me.uid) beep();
   }, reportError);
   const c = onChildChanged(q, snap => {
     if (!current()) return;
     const r = rows.get(snap.key);
-    if (r) { r.m.reactions = snap.val().reactions; paintRx(snap.key); }
+    if (r) { r.m = snap.val(); paintRx(snap.key); paintName(snap.key); }
   }, reportError);
   const d = onChildRemoved(q, snap => {
     if (!current()) return;
-    const r = rows.get(snap.key); if (!r) return;
-    r.row.remove(); rows.delete(snap.key);
-    if (!rows.size) box.append(empty);
+    get(ref(db, `messages/${snap.key}`)).then(latest => {
+      if (current() && !latest.exists()) removeRenderedMessage(snap.key);
+    }).catch(reportError);
   }, reportError);
-  const initial = onValue(q, () => {
-    if (current()) ready = true;
+  const initial = onValue(q, snapshot => {
+    if (!current()) return;
+    ready = true;
+    initialMessagesReady = true;
+    hasOlderMessages = snapshot.numChildren() === MESSAGE_PAGE_SIZE;
+    if (!oldestMessageKey) {
+      snapshot.forEach(child => {
+        if (!oldestMessageKey) oldestMessageKey = child.key;
+      });
+    }
   }, reportError, { onlyOnce: true });
   offMsgs = () => { a(); c(); d(); initial(); };
 }
-function stopMessages() { if (offMsgs) { offMsgs(); offMsgs = null; } }
 
-let lastFxTs = Date.now(), muteTimer = null, kickHandledGeneration = -1;
+function removeRenderedMessage(id) {
+  const row = rows.get(id);
+  if (!row) return;
+  row.row.remove(); rows.delete(id);
+  if (!rows.size) box.append(empty);
+}
+
+async function loadOlderMessages() {
+  if (!me || !initialMessagesReady || !hasOlderMessages || !oldestMessageKey || loadingOlderMessages) return;
+  const session = authGeneration, cursor = oldestMessageKey;
+  const previousHeight = box.scrollHeight, previousTop = box.scrollTop;
+  loadingOlderMessages = true;
+  historyLoader.textContent = "جارٍ تحميل رسائل أقدم…";
+  historyLoader.hidden = false;
+  const olderQuery = query(ref(db, "messages"), orderByKey(), endBefore(cursor), limitToLast(MESSAGE_PAGE_SIZE));
+  try {
+    const snapshot = await get(olderQuery);
+    if (session !== authGeneration || !me) return;
+    const pageSize = snapshot.numChildren();
+    if (!pageSize) {
+      hasOlderMessages = false;
+      return;
+    }
+    let firstKey = null, previousId = null;
+    snapshot.forEach(child => {
+      if (!firstKey) firstKey = child.key;
+      if (!rows.has(child.key)) render(child.key, child.val(), false, previousId, true);
+      previousId = child.key;
+    });
+    oldestMessageKey = firstKey;
+    hasOlderMessages = pageSize === MESSAGE_PAGE_SIZE;
+    const pageRange = query(ref(db, "messages"), orderByKey(), startAt(firstKey), endAt(previousId));
+    const changed = onChildChanged(pageRange, snap => {
+      if (session !== authGeneration || !me) return;
+      const row = rows.get(snap.key);
+      if (row) { row.m = snap.val(); paintRx(snap.key); paintName(snap.key); }
+    }, error => {
+      if (session === authGeneration && me) {
+        console.error("Could not monitor an older message page", error);
+        notice("تعذّر تحديث الرسائل الأقدم.");
+      }
+    });
+    const removed = onChildRemoved(pageRange, snap => {
+      if (session === authGeneration && me) removeRenderedMessage(snap.key);
+    }, error => {
+      if (session === authGeneration && me) {
+        console.error("Could not monitor removed messages in an older page", error);
+        notice("تعذّر مزامنة حذف رسالة أقدم.");
+      }
+    });
+    offMessagePages.push(() => { changed(); removed(); });
+  } catch (error) {
+    if (session === authGeneration && me) {
+      console.error("Could not load an older message page", error);
+      notice("تعذّر تحميل الرسائل الأقدم.");
+    }
+  } finally {
+    if (session === authGeneration) {
+      historyLoader.hidden = true;
+      loadingOlderMessages = false;
+      box.scrollTop = previousTop + box.scrollHeight - previousHeight;
+    }
+  }
+}
+
+function stopMessages() {
+  if (offMsgs) { offMsgs(); offMsgs = null; }
+  offMessagePages.forEach(off => off());
+  offMessagePages = [];
+  loadingOlderMessages = false;
+  initialMessagesReady = false;
+  hasOlderMessages = false;
+  historyLoader.hidden = true;
+}
+
+box.addEventListener("scroll", () => {
+  closeMenu();
+  if (box.scrollTop <= 50) void loadOlderMessages();
+}, { passive: true });
+
+let lastFxTs = Date.now(), muteTimer = null, kickHandledGeneration = -1, banSignOutGeneration = -1;
 function triggerLocalFx(fx) {
   if (!fx || !fx.ts || fx.ts <= lastFxTs) return;
   lastFxTs = fx.ts;
@@ -958,7 +1369,16 @@ function applyState() {
   }
   $("app").hidden = !!my.banned; $("banned").hidden = !my.banned;
   $("freezeScreen").hidden = !my.frozen || isOwner();
-  if (my.banned) { stopMessages(); return; }
+  if (my.banned) {
+    clearCachedSession();
+    stopMessages();
+    if (banSignOutGeneration !== authGeneration) {
+      banSignOutGeneration = authGeneration;
+      void signOutSafely();
+    }
+    return;
+  }
+  saveCachedSession(me);
   startMessages();
   const session = authGeneration;
   if (isOwner() && !offEmails) offEmails = onValue(ref(db, "emails"), s => {
@@ -988,7 +1408,7 @@ function applyState() {
     const now = Date.now();
     if (typeof my.muted === "number" && my.muted <= now) {
       clearInterval(muteTimer); muteTimer = null;
-      flag(sessionUid, "muted", null);
+      update(ref(db, `users/${sessionUid}`), { muted: null, mutedBy: null, mutedByName: null }).catch(fail);
     }
     const isTimedMuted = typeof my.muted === "number" && my.muted > now;
     const muted = my.muted === true || isTimedMuted;
@@ -1004,6 +1424,10 @@ function applyState() {
 
   const slowTxt = settings.slowMode ? ` · 🐢 ${settings.slowMode}ث` : "";
   $("sub").textContent = (locked ? "غرفة عامة · 🔒 مقفلة" : "غرفة عامة") + slowTxt;
+  presenceBaseText = (locked ? "غرفة عامة · 🔒 مقفلة" : "غرفة عامة") + slowTxt;
+  $("meName").textContent = my.customName || nameOf(me);
+  $("profileBtn").replaceChildren(avatar(my.customName || nameOf(me), my.photo || me.photoURL));
+  renderPresenceStatus();
   paintPin();
   rows.forEach((_, id) => paintName(id));
   renderPanel();
@@ -1043,6 +1467,7 @@ function togglePin(id) {
 function canDeleteMessage(id) {
   const message = rows.get(id)?.m;
   if (!message || !me) return false;
+  if (message.type === "image" && isStaff()) return true;
   if (!ownerUid) return message.uid === me.uid;
   const ownerMessage = message.uid === ownerUid || message.uid === `anon_${ownerUid}`;
   if (ownerMessage) return isOwner();
@@ -1108,6 +1533,13 @@ $("myNameBtn").onclick = () => {
   const n = prompt("اكتب اسمك الجديد (اتركه فارغاً لإرجاع اسمك الأصلي):", cur);
   if (n !== null) flag(me.uid, "customName", n.trim() || null);
 };
+$("meName").title = "اضغط لتغيير اسمك";
+$("meName").style.cursor = "pointer";
+$("meName").onclick = () => {
+  const cur = (usersMap[me.uid] || {}).customName || nameOf(me);
+  const next = prompt("اكتب اسمك الجديد (اتركه فارغاً لإرجاع اسم حسابك):", cur);
+  if (next !== null) flag(me.uid, "customName", next.trim().slice(0, 100) || null);
+};
 
 $("anonBtn").onclick = () => {
   const cur = (usersMap[me.uid] || {}).anonName;
@@ -1140,6 +1572,22 @@ function renameUser(id, user) {
   if (name !== null) flag(id, "customName", name.trim() || null);
 }
 
+function updateUserPhoto(id, user) {
+  const currentUrl = user.photo && !user.photo.startsWith("data:") ? user.photo : "";
+  const value = prompt("أدخل رابط الصورة (اتركه فارغاً لإعادة الصورة الافتراضية):", currentUrl);
+  if (value === null) return;
+  const url = value.trim();
+  if (!url) return flag(id, "photo", null);
+  try {
+    const parsed = new URL(url);
+    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Unsupported profile photo URL");
+  } catch (error) {
+    alert("أدخل رابط صورة صحيحاً يبدأ بـ https:// أو http://");
+    return;
+  }
+  flag(id, "photo", url);
+}
+
 function kickUser(id) {
   if (confirm("طرد العضو من الجلسة الحالية فوراً؟")) flag(id, "kickAt", Date.now());
 }
@@ -1150,13 +1598,15 @@ function toggleUserBan(id, user) {
 }
 
 function createOwnerActions(id, user) {
+  const muted = isMuted(user);
   const actions = [
     [user.role === "admin" ? "إزالة الأدمن" : "ترقية لأدمن", () => setUserRole(id, user)],
     ["🏷️ شارة", () => openBadge(id)],
     ["🎭 انتحال شخصيته", () => impersonateUser(id, user)],
     ["💌 رسالة خاصة", () => sendPrivateMessage(id, user)],
     ["✏️ تغيير الاسم", () => renameUser(id, user)],
-    [user.muted ? "فك الكتم" : "⏱️ كتم", () => muteUser(id, user)],
+    ["🖼️ صورة شخصية", () => updateUserPhoto(id, user)],
+    [muted ? "فك الكتم" : "⏱️ كتم", () => muteUser(id, user)],
     [user.frozen ? "فك التجميد" : "🧊 تجميد", () => flag(id, "frozen", user.frozen ? null : true)],
     ["👢 طرد فوري", () => kickUser(id)],
     [user.banned ? "رفع الحظر" : "🚫 حظر", () => toggleUserBan(id, user), user.banned ? "" : "danger"]
@@ -1167,7 +1617,7 @@ function createOwnerActions(id, user) {
 
 function createUserActions(id, user, owner) {
   if (owner) return createOwnerActions(id, user);
-  return [[user.muted ? "فك الكتم" : "⏱️ كتم", () => muteUser(id, user)]];
+  return [[isMuted(user) ? "فك الكتم" : "⏱️ كتم", () => muteUser(id, user)]];
 }
 
 function createActionBar(actions) {
@@ -1182,9 +1632,17 @@ function createActionBar(actions) {
 }
 
 function appendUserStatus(name, user) {
-  if (user.muted) name.append(el("span", "tag", "🔇 مكتوم"));
+  if (isMuted(user)) {
+    const muter = usersMap[user.mutedBy] || {};
+    const byName = user.mutedByName || muter.customName || muter.name;
+    name.append(el("span", "bdg mute-badge", `🔇 مكتوم${byName ? " بواسطة " + byName : ""}`));
+  }
   if (user.frozen) name.append(el("span", "tag", "🧊 مجمد"));
   if (user.banned) name.append(el("span", "tag bad", "🚫 محظور"));
+}
+
+function isMuted(user) {
+  return user.muted === true || (typeof user.muted === "number" && user.muted > Date.now());
 }
 
 function createUserRow(id, user, owner) {
@@ -1230,7 +1688,9 @@ function renderPanel() {
 
 function muteUser(id, user) {
   if (!isOwner() && !hasPerm("mute")) return;
-  if (user.muted) return flag(id, "muted", null);
+  if (isMuted(user)) {
+    return update(ref(db, `users/${id}`), { muted: null, mutedBy: null, mutedByName: null }).catch(fail);
+  }
   const minutes = prompt("اختر مدة الكتم بالدقائق (اكتب 0 للكتم الدائم):", "5");
   if (minutes !== null) {
     const mins = Number(minutes.trim());
@@ -1243,7 +1703,11 @@ function muteUser(id, user) {
       alert("مدة الكتم كبيرة جداً.");
       return;
     }
-    flag(id, "muted", mins === 0 ? true : expiresAt);
+    update(ref(db, `users/${id}`), {
+      muted: mins === 0 ? true : expiresAt,
+      mutedBy: me.uid,
+      mutedByName: (usersMap[me.uid] || {}).customName || (usersMap[me.uid] || {}).name || nameOf(me)
+    }).catch(fail);
   }
 }
 
@@ -1272,7 +1736,21 @@ $("emoBtn").onclick = () => { emo.hidden = !emo.hidden; };
 inp.oninput = () => {
   inp.style.height = "auto";
   inp.style.height = Math.min(inp.scrollHeight, 120) + "px";
-  composer.classList.toggle("has-text", inp.value.trim().length > 0);
+  const hasText = inp.value.trim().length > 0;
+  composer.classList.toggle("has-text", hasText);
+  if (!me) return;
+  const draftKey = `chat_draft_${me.uid}`;
+  if (inp.value) localStorage.setItem(draftKey, inp.value);
+  else localStorage.removeItem(draftKey);
+  if (restoringDraft) return;
+  setPresenceState({ typing: hasText, recording: false });
+  clearTimeout(typingTimer);
+  if (hasText) {
+    typingTimer = setTimeout(() => {
+      typingTimer = null;
+      setPresenceState({ typing: false, recording: false });
+    }, 2500);
+  }
 };
 inp.onkeydown = e => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendText(); }
@@ -1282,12 +1760,48 @@ async function sendText() {
   const txt = inp.value.trim();
   if (!txt) return;
   inp.value = ""; inp.style.height = "auto";
+  localStorage.removeItem(`chat_draft_${me.uid}`);
+  clearTimeout(typingTimer); typingTimer = null;
+  setPresenceState({ typing: false, recording: false });
   composer.classList.remove("has-text"); emo.hidden = true;
   await post({ type: "text", text: txt });
 }
 
 /* Image upload (compressed as Base64) */
 $("att").onclick = () => $("file").click();
+$("profileBtn").onclick = () => $("profileFile").click();
+$("profileFile").onchange = event => {
+  const file = event.target.files[0]; event.target.value = "";
+  if (!file || !me) return;
+  const uid = me.uid;
+  if (!file.type.startsWith("image/")) {
+    notice("اختر ملف صورة صالحاً.");
+    return;
+  }
+  const image = new Image(), objectUrl = URL.createObjectURL(file);
+  image.onload = async () => {
+    URL.revokeObjectURL(objectUrl);
+    if (me?.uid !== uid) return;
+    try {
+      const scale = Math.min(1, 320 / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Canvas 2D context is unavailable");
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      await update(ref(db, `users/${uid}`), { photo: canvas.toDataURL("image/jpeg", 0.75) });
+    } catch (error) {
+      console.error("Profile photo update failed", error);
+      notice("تعذّر تحديث الصورة الشخصية.");
+    }
+  };
+  image.onerror = () => {
+    URL.revokeObjectURL(objectUrl);
+    notice("تعذّر قراءة الصورة المحددة.");
+  };
+  image.src = objectUrl;
+};
 $("file").onchange = e => {
   const f = e.target.files[0]; e.target.value = "";
   if (!f) return;
@@ -1343,6 +1857,7 @@ async function startRec() {
     recUid = uid; recGeneration = generation;
     recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     recorder.start(); recStart = Date.now();
+    setPresenceState({ typing: false, recording: true });
     composer.classList.add("rec"); $("rt").textContent = "0:00";
     recTimer = setInterval(() => {
       const sec = Math.floor((Date.now() - recStart) / 1000);
@@ -1369,6 +1884,7 @@ function stopRec(send) {
   recRequestId++; recPending = false;
   clearInterval(recTimer); recTimer = null;
   composer.classList.remove("rec");
+  setPresenceState({ typing: false, recording: false });
   const recorder = rec;
   if (!recorder) {
     recStream?.getTracks().forEach(track => track.stop());
