@@ -36,7 +36,7 @@ try {
 <style>
 :root{color-scheme:dark;--bg:#0b141a;--panel:#202c33;--field:#2a3942;--me:#005c4b;--text:#e9edef;--muted:#8696a0;--accent:#00a884;--danger:#f15c6d}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;max-width:100vw;overflow-x:hidden}
+html,body{height:100%;max-width:100%;overflow-x:hidden;overscroll-behavior:none;touch-action:pan-y}
 body{overflow:hidden;font-family:Tajawal,"Segoe UI",Tahoma,system-ui,sans-serif;background:#060b0e;color:var(--text);-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
 html.cached-session #login{display:none!important}
@@ -58,9 +58,9 @@ button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
 #err{color:var(--danger);font-size:.9rem;margin-top:16px;line-height:1.7}
 
 /* Chat shell */
-#app{position:fixed;inset:var(--app-top,0px) 0 auto;width:100%;height:var(--app-height,100dvh);max-width:960px;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;margin:0 auto;background:var(--bg)}
+#app{position:fixed;inset:var(--app-top,0px) 0 auto;width:100%;height:var(--app-height,100dvh);max-width:100%;min-width:0;min-height:0;overflow:hidden;overflow-x:hidden;overscroll-behavior:none;touch-action:pan-y;display:flex;flex-direction:column;margin:0 auto;background:var(--bg)}
 @media(min-width:900px){#app{inset:16px auto;left:50%;transform:translateX(-50%);width:min(960px,calc(100vw - 32px));height:calc(100dvh - 32px);margin:0;border-radius:14px;box-shadow:0 10px 50px #000a}}
-header{display:flex;align-items:center;gap:12px;min-width:0;max-width:100vw;flex:none;background:var(--panel);padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
+header{display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;flex:none;background:var(--panel);padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
 .gicon{width:40px;height:40px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:none}
 .gicon svg{width:22px;height:22px;fill:#fff}
 .ttl{font-weight:700;line-height:1.2}
@@ -77,7 +77,7 @@ header{display:flex;align-items:center;gap:12px;min-width:0;max-width:100vw;flex
 @media(max-width:520px){#meName{max-width:86px;font-size:.76rem}#sub{max-width:58vw}}
 
 /* Messages */
-#msgs{flex:1;min-width:0;min-height:0;width:100%;max-width:100vw;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:16px 12px;display:flex;flex-direction:column;gap:8px;background:radial-gradient(circle at 20% 10%,#10222b,transparent 45%),var(--bg);scrollbar-width:thin;scrollbar-color:#374248 transparent}
+#msgs{flex:1;min-width:0;min-height:0;width:100%;max-width:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;touch-action:pan-y;padding:16px 12px;display:flex;flex-direction:column;gap:8px;background:radial-gradient(circle at 20% 10%,#10222b,transparent 45%),var(--bg);scrollbar-width:thin;scrollbar-color:#374248 transparent}
 .row{display:flex;align-items:flex-start;gap:8px;width:fit-content;min-width:0;max-width:82%}
 .row.me{align-self:flex-start}                       /* right side in RTL */
 .row.other{align-self:flex-end;flex-direction:row-reverse} /* left side in RTL */
@@ -134,6 +134,11 @@ header{display:flex;align-items:center;gap:12px;min-width:0;max-width:100vw;flex
 .file-download{background:var(--accent);padding:7px 10px;border-radius:9px;text-decoration:none;color:#fff;white-space:nowrap}
 .link-preview{display:block;margin-top:8px;padding:8px 10px;border-inline-start:3px solid var(--accent);background:#0002;border-radius:6px;text-decoration:none;color:var(--text);overflow-wrap:anywhere}
 .link-preview small{display:block;color:var(--muted);direction:ltr;text-align:right}
+#uploadStatus{position:absolute;z-index:15;inset:auto 12px calc(74px + max(10px,env(safe-area-inset-bottom)));display:grid;gap:6px;padding:9px 12px;border:1px solid #40525c;border-radius:12px;background:var(--panel);box-shadow:0 6px 20px #0008}
+.upload-status-copy{display:flex;justify-content:space-between;gap:10px;font-size:.82rem;color:var(--text)}
+.upload-status-copy span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upload-track{height:5px;border-radius:5px;background:#ffffff24;overflow:hidden}
+#uploadProgressBar{width:0;height:100%;border-radius:inherit;background:var(--accent);transition:width .12s linear}
 
 /* Composer */
 #replybar{display:flex;align-items:center;gap:10px;background:var(--panel);padding:8px 14px;border-top:1px solid #2f3b43}
@@ -144,7 +149,7 @@ header{display:flex;align-items:center;gap:12px;min-width:0;max-width:100vw;flex
 #emo{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));max-height:200px;overflow-y:auto;background:var(--panel);border-top:1px solid #2f3b43;padding:6px 10px}
 #emo button{font-size:1.5rem;padding:6px;border-radius:8px}
 #emo button:hover{background:var(--field)}
-#form{display:flex;align-items:flex-end;gap:6px;min-width:0;max-width:100vw;flex:none;background:var(--panel);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#form{display:flex;align-items:flex-end;gap:6px;min-width:0;max-width:100%;flex:none;background:var(--panel);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .ib{width:40px;height:44px;display:grid;place-items:center;flex:none;color:var(--muted)}
 .ib:hover{color:var(--text)}
 .ib svg{width:24px;height:24px;fill:currentColor}
@@ -301,6 +306,10 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
       <svg class="snd" viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
     </button>
   </div>
+  <div id="uploadStatus" hidden role="status" aria-live="polite">
+    <div class="upload-status-copy"><span id="uploadStatusText">جارٍ رفع الملف…</span><span id="uploadPercent">0%</span></div>
+    <div class="upload-track"><div id="uploadProgressBar"></div></div>
+  </div>
 </div>
 
 <div id="menu" hidden><button id="rep" type="button" aria-label="رد"><svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg></button></div>
@@ -390,7 +399,6 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getDatabase, ref, push, query, orderByKey, limitToLast, endBefore, startAt, endAt, get, onChildAdded, onChildChanged, onChildRemoved, onValue, set, update, remove, serverTimestamp, onDisconnect } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 
 const PUSHER_BEAMS_INSTANCE_ID = "d0d84506-a493-4a44-8c5c-6adc6b1c3b9f";
 const ROOM_NOTIFICATION_ENDPOINT = "";
@@ -643,7 +651,7 @@ const firebaseConfig = {
 const $ = id => document.getElementById(id);
 const loginBtn = $("loginBtn"), errEl = $("err"), box = $("msgs"), empty = $("empty"), historyLoader = $("historyLoader"), inp = $("inp");
 const configured = !firebaseConfig.apiKey.startsWith("YOUR_");
-let auth, db, storage, me = null, stopListening = null, ready = false;
+let auth, db, me = null, stopListening = null, ready = false;
 let authGeneration = 0;
 const rows = new Map();
 const voicePlayers = new WeakMap();
@@ -679,7 +687,6 @@ if (!configured) {
   const app = initializeApp(firebaseConfig);
   auth = getAuth(app); auth.languageCode = "ar";
   db = getDatabase(app);
-  storage = getStorage(app);
   onAuthStateChanged(auth, user => user ? enter(user) : leave());
 }
 
@@ -1905,18 +1912,7 @@ function canDeleteMessage(id) {
 }
 function delMsg(id) {
   if (!canDeleteMessage(id)) return;
-  const message = rows.get(id)?.m;
-  remove(ref(db, "messages/" + id)).then(async () => {
-    let cleanupFailed = false;
-    if (message?.storagePath) {
-      try { await deleteObject(storageRef(storage, message.storagePath)); }
-      catch (error) {
-        cleanupFailed = true;
-        console.error("Could not delete the attachment from Firebase Storage", error);
-      }
-    }
-    notice(cleanupFailed ? "حُذفت الرسالة، لكن تعذّر حذف الملف من التخزين." : "تم حذف الرسالة.");
-  }).catch(fail);
+  remove(ref(db, "messages/" + id)).then(() => notice("تم حذف الرسالة.")).catch(fail);
   if (isStaff() && settings.pinned && settings.pinned.id === id) remove(ref(db, "settings/pinned")).catch(fail);
 }
 function paintPin() {
@@ -2362,6 +2358,54 @@ $("ownerProfileFile").onchange = event => {
 };
 
 const MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024;
+const CLOUDINARY_UPLOAD_URL = "https://api.cloudinary.com/v1_1/qqxkpmx6/auto/upload";
+const CLOUDINARY_UPLOAD_PRESET = "chat_preset";
+let attachmentUploading = false;
+
+function setAttachmentProgress(text, progress) {
+  const status = $("uploadStatus");
+  if (progress === null) {
+    status.hidden = true;
+    return;
+  }
+  const percent = Math.max(0, Math.min(100, Math.round(progress)));
+  status.hidden = false;
+  $("uploadStatusText").textContent = text;
+  $("uploadPercent").textContent = `${percent}%`;
+  $("uploadProgressBar").style.width = `${percent}%`;
+}
+
+function uploadToCloudinary(file, fileName, onProgress) {
+  return new Promise((resolve, reject) => {
+    const formData = new FormData();
+    formData.append("file", file, fileName);
+    formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", CLOUDINARY_UPLOAD_URL, true);
+    xhr.responseType = "json";
+    xhr.timeout = 180000;
+    xhr.upload.addEventListener("progress", event => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total * 100);
+    });
+    xhr.onload = () => {
+      const data = xhr.response;
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new Error(data?.error?.message || `Cloudinary returned HTTP ${xhr.status}`));
+        return;
+      }
+      if (!data?.secure_url || !data.secure_url.startsWith("https://")) {
+        reject(new Error("Cloudinary did not return a secure file URL."));
+        return;
+      }
+      resolve(data);
+    };
+    xhr.onerror = () => reject(new Error("تعذّر الاتصال بخدمة Cloudinary."));
+    xhr.ontimeout = () => reject(new Error("انتهت مهلة رفع الملف."));
+    xhr.onabort = () => reject(new Error("تم إلغاء رفع الملف."));
+    xhr.send(formData);
+  });
+}
+
 async function compressMessageImage(file) {
   const image = await new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file), image = new Image();
@@ -2383,45 +2427,49 @@ async function compressMessageImage(file) {
 
 async function uploadAttachment(file) {
   if (!me || !canSendMessage()) return;
+  if (attachmentUploading) {
+    notice("يوجد ملف آخر قيد الرفع.", true);
+    return;
+  }
   if (file.size > MAX_ATTACHMENT_SIZE) {
     notice("حجم الملف يتجاوز الحد الأقصى المسموح (25 ميجابايت).", true);
     return;
   }
   const uid = me.uid, generation = authGeneration;
   const button = $("att");
-  let uploadedPath = null;
+  attachmentUploading = true;
   button.disabled = true;
   try {
     const isImage = file.type.startsWith("image/");
+    setAttachmentProgress(isImage ? "جارٍ تجهيز الصورة…" : "جارٍ تجهيز الملف…", 0);
     const payload = isImage ? await compressMessageImage(file) : file;
     if (generation !== authGeneration || me?.uid !== uid) return;
-    const objectId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
-    const path = `chatAttachments/${uid}/${objectId}`;
-    const metadata = { contentType: payload.type || file.type || "application/octet-stream" };
-    await uploadBytes(storageRef(storage, path), payload, metadata);
-    uploadedPath = path;
-    const url = await getDownloadURL(storageRef(storage, path));
+    const fileName = isImage ? `${file.name.replace(/\.[^.]+$/, "") || "image"}.jpg` : file.name;
+    setAttachmentProgress(`جارٍ رفع ${file.name}…`, 0);
+    const uploaded = await uploadToCloudinary(payload, fileName, percent => {
+      setAttachmentProgress(`جارٍ رفع ${file.name}…`, percent);
+    });
     if (generation !== authGeneration || me?.uid !== uid) {
-      await deleteObject(storageRef(storage, path)).catch(error => console.error("Could not clean up an orphaned attachment", error));
-      uploadedPath = null;
+      notice("تغيّر الحساب أثناء الرفع؛ لم تُرسل الرسالة.", true);
       return;
     }
+    setAttachmentProgress("جارٍ إرسال الملف إلى الدردشة…", 100);
     const message = {
       type: isImage ? "image" : file.type.startsWith("video/") ? "video" : "file",
-      url, storagePath: path, fileName: file.name.slice(0, 255), fileSize: payload.size,
+      url: uploaded.secure_url, fileName: file.name.slice(0, 255),
+      fileSize: Number(uploaded.bytes) || payload.size,
       mimeType: payload.type || file.type || "application/octet-stream"
     };
     const sent = await post(message);
-    if (!sent) await deleteObject(storageRef(storage, path)).catch(error => console.error("Could not clean up an unsent attachment", error));
-    uploadedPath = null;
+    if (sent) notice("تم إرسال الملف.");
+    else notice("تعذّر حفظ الرسالة؛ قد يلزم حذف الملف المرفوع من لوحة Cloudinary.", true);
   } catch (error) {
     console.error("Attachment upload failed", error);
-    if (uploadedPath) {
-      await deleteObject(storageRef(storage, uploadedPath)).catch(cleanupError => console.error("Could not clean up a failed attachment", cleanupError));
-    }
-    notice("تعذّر رفع الملف. تحقق من اتصالك وصلاحيات Firebase Storage.", true);
+    notice(`تعذّر رفع الملف إلى Cloudinary: ${error.message}`, true);
   } finally {
+    attachmentUploading = false;
     button.disabled = false;
+    setAttachmentProgress("", null);
   }
 }
 

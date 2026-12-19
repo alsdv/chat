@@ -4,7 +4,7 @@
 
 - تطبيق دردشة جماعية كتطبيق ويب تقدمي (PWA).
 - الواجهة مبنية بـ Vanilla HTML وCSS وJavaScript، ومعظمها في `index.html`.
-- يستخدم المشروع Firebase Authentication وFirebase Realtime Database، وFirebase Storage لمرفقات المحادثة.
+- يستخدم المشروع Firebase Authentication وFirebase Realtime Database، وCloudinary لرفع مرفقات المحادثة.
 - يتولى `service-worker.js` تسجيل عامل الخدمة ودمج معالج Pusher، ويحتوي `sw.js` على منطق الكاش والتحديث.
 
 ## قواعد التعديل الصارمة
@@ -15,7 +15,7 @@
 - حافظ على حماية حصة الإشعارات الموجودة في `localStorage`، بما فيها مفاتيح `notif_quota_blocked_date` و`notif_error_shown_once`، ولا تتجاوزها أو تكرر طلبات الإشعار بعد بلوغ الحصة.
 - لا تغيّر صلاحيات Firebase اعتماداً على فحوص الواجهة وحدها؛ يجب أن تظل قواعد قاعدة البيانات هي مصدر التفويض.
 - استخدم نوافذ التطبيق الداكنة والإشعارات المدمجة بدلاً من `alert()` و`confirm()` و`prompt()`، ولا تضع أسرار Webhook في كود العميل.
-- ارفع المرفقات إلى Firebase Storage، ولا تخزن ملفات كبيرة أو بياناتها الثنائية في Realtime Database.
+- ارفع المرفقات إلى Cloudinary عبر الرفع غير الموقّع `upload_preset=chat_preset`، ولا تخزن ملفات كبيرة أو بياناتها الثنائية في Realtime Database. لا تضع API Secret في كود العميل، وحافظ على حد الرفع البالغ 25 ميجابايت.
 - حافظ على عدم وجود تمرير أفقي، واختبر تخطيط الهاتف مع لوحة المفاتيح المرئية.
 - إذا أضيفت حقول مثل `reads` أو صلاحيات `perms.name` و`perms.media`، حدّث قواعد Realtime Database المقابلة؛ تفويض الواجهة وحده غير كافٍ.
 
