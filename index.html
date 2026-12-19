@@ -168,11 +168,16 @@ header{display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;flex:
 #emo{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));max-height:200px;overflow-y:auto;background:var(--panel);border-top:1px solid #2f3b43;padding:6px 10px}
 #emo button{font-size:1.5rem;padding:6px;border-radius:8px}
 #emo button:hover{background:var(--field)}
-#form{display:flex;align-items:flex-end;gap:6px;min-width:0;max-width:100%;flex:none;background:var(--panel);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#form{position:relative;display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;flex:none;background:var(--panel);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.composer-capsule{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:24px;background:#202c33}
+.composer-icon{width:30px;height:30px;padding:4px;display:grid;place-items:center;flex:none;color:var(--muted);border-radius:50%}
+.composer-icon:hover{color:var(--text);background:#ffffff12}
+.composer-icon svg{width:22px;height:22px;fill:currentColor}
+.composer-icon .sticker-icon{fill:none!important}
 .ib{width:40px;height:44px;display:grid;place-items:center;flex:none;color:var(--muted)}
 .ib:hover{color:var(--text)}
 .ib svg{width:24px;height:24px;fill:currentColor}
-textarea{flex:1;min-width:0;max-width:100%;resize:none;max-height:120px;background:var(--field);color:var(--text);border:0;outline:0;border-radius:22px;padding:11px 16px;font:inherit;line-height:1.4;overflow-wrap:anywhere}
+textarea{flex:1;min-width:0;max-width:100%;resize:none;max-height:120px;background:transparent;color:var(--text);border:0;outline:0;border-radius:0;padding:8px 2px;font:inherit;line-height:1.4;overflow-wrap:anywhere}
 textarea::placeholder{color:var(--muted)}
 #act{width:44px;height:44px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:none;transition:filter .15s}
 #act:hover{filter:brightness(1.1)}
@@ -182,9 +187,13 @@ textarea::placeholder{color:var(--muted)}
 #form.has-text #act .snd,#form.rec #act .snd{display:block}
 #recbar{display:none;flex:1;align-items:center;gap:10px;padding:0 8px;min-height:44px}
 #form.rec #recbar{display:flex}
-#form.rec textarea,#form.rec #emoBtn,#form.rec #stickerBtn,#form.rec #att{display:none}
-#form.rec #pollBtn{display:none}
+#form.rec .composer-capsule{display:none}
 #stickerBtn:disabled{opacity:.5;cursor:not-allowed}
+#attachMenu{position:absolute;z-index:28;left:64px;bottom:calc(74px + max(10px,env(safe-area-inset-bottom)));width:min(230px,calc(100vw - 80px));padding:6px;border:1px solid #34464f;border-radius:14px;background:var(--panel);box-shadow:0 10px 28px #000b}
+#attachMenu button{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;text-align:start}
+#attachMenu button:hover{background:var(--field)}
+#attachMenu button span:first-child{width:24px;text-align:center}
+#attachMenu .menu-divider{height:1px;margin:4px 6px;background:#ffffff1a}
 #rt{font-variant-numeric:tabular-nums}
 #rc{margin-inline-start:auto;color:var(--muted);padding:8px}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--danger);animation:pulse 1s infinite}
@@ -319,21 +328,29 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
   <div id="replybar" hidden><div><b id="rpName"></b><span id="rpTxt"></span></div><button id="rpX" class="ib" type="button" aria-label="إلغاء الرد">✕</button></div>
   <div id="emo" hidden></div>
   <div id="form">
-    <button id="stickerBtn" class="ib" type="button" aria-label="الملصقات" aria-expanded="false" title="الملصقات">
-      <svg class="sticker-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7.5L20 13.5Z"/><path d="M13 20v-4.5a2 2 0 0 1 2-2h5"/></svg>
-    </button>
-    <button id="emoBtn" class="ib" type="button" aria-label="إيموجي"><svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg></button>
-    <textarea id="inp" dir="auto" rows="1" maxlength="1000" placeholder="اكتب رسالة" aria-label="الرسالة"></textarea>
-    <button id="att" class="ib" type="button" aria-label="إرسال ملف"><svg viewBox="0 0 24 24"><path d="M16.5 6.5v11a4.5 4.5 0 0 1-9 0v-12a3 3 0 0 1 6 0v11a1.5 1.5 0 0 1-3 0v-10h-2v10a3.5 3.5 0 0 0 7 0v-11a5 5 0 0 0-10 0v12a6.5 6.5 0 0 0 13 0v-11z"/></svg></button>
-    <button id="pollBtn" class="ib" type="button" aria-label="إنشاء استطلاع" title="استطلاع رأي">📊</button>
-    <label class="sr-only" for="file">اختيار صورة أو ملف</label>
-    <input id="file" type="file" aria-label="اختيار صورة أو ملف" hidden>
+      <div id="composerCapsule" class="composer-capsule">
+        <button id="emoBtn" class="composer-icon" type="button" aria-label="إيموجي"><svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg></button>
+        <button id="stickerBtn" class="composer-icon" type="button" aria-label="الملصقات" aria-expanded="false" title="الملصقات">
+          <svg class="sticker-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7.5L20 13.5Z"/><path d="M13 20v-4.5a2 2 0 0 1 2-2h5"/></svg>
+        </button>
+        <textarea id="inp" dir="auto" rows="1" maxlength="1000" placeholder="اكتب رسالة" aria-label="الرسالة"></textarea>
+        <button id="att" class="composer-icon" type="button" aria-label="المرفقات" aria-haspopup="menu" aria-expanded="false" title="المرفقات"><svg viewBox="0 0 24 24"><path d="M16.5 6.5v11a4.5 4.5 0 0 1-9 0v-12a3 3 0 0 1 6 0v11a1.5 1.5 0 0 1-3 0v-10h-2v10a3.5 3.5 0 0 0 7 0v-11a5 5 0 0 0-10 0v12a6.5 6.5 0 0 0 13 0v-11z"/></svg></button>
+        <label class="sr-only" for="file">اختيار صورة أو ملف</label>
+        <input id="file" type="file" aria-label="اختيار صورة أو ملف" hidden>
+      </div>
     <div id="recbar"><span class="dot"></span><span id="rt">0:00</span><button id="rc" type="button">إلغاء</button></div>
     <button id="act" type="button" aria-label="إرسال أو تسجيل رسالة صوتية">
       <svg class="mic" viewBox="0 0 24 24"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg>
       <svg class="snd" viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
     </button>
   </div>
+    <div id="attachMenu" hidden role="menu" aria-label="خيارات المرفقات">
+      <button type="button" role="menuitem" data-attach-accept="image/*"><span>🖼️</span><span>صورة</span></button>
+      <button type="button" role="menuitem" data-attach-accept="video/*"><span>🎞️</span><span>فيديو</span></button>
+      <button type="button" role="menuitem" data-attach-accept="*/*"><span>📄</span><span>ملف</span></button>
+      <div class="menu-divider" aria-hidden="true"></div>
+      <button id="attachPollBtn" type="button" role="menuitem"><span>📊</span><span>إنشاء استطلاع رأي</span></button>
+    </div>
   <div id="uploadStatus" hidden role="status" aria-live="polite">
     <div class="upload-status-copy"><span id="uploadStatusText">جارٍ رفع الملف…</span><span id="uploadPercent">0%</span></div>
     <div class="upload-track"><div id="uploadProgressBar"></div></div>
@@ -449,6 +466,7 @@ const PUSHER_BEAMS_INSTANCE_ID = "d0d84506-a493-4a44-8c5c-6adc6b1c3b9f";
 const CLOUDFLARE_WORKER_URL = "https://chat-alerts.ysshyshsyshssbisthbsbsh.workers.dev";
 let beamsClientPromise = null;
 let activeBeamsInterest = null;
+let roomInterestSubscribed = null;
 let beamsSubscriptionQueue = Promise.resolve();
 const BEAMS_DEVICE_STORAGE_KEY = "chat-push-device-id";
 const pusherSdkReady = new Promise(resolve => {
@@ -523,6 +541,18 @@ function checkForServiceWorkerUpdate() {
     .catch(error => console.warn("Could not request a service worker update", error));
 }
 
+function isPageForeground() {
+  return document.visibilityState === "visible" && document.hasFocus();
+}
+
+async function reconcileRoomInterest(client) {
+  const shouldSubscribe = !isPageForeground();
+  if (roomInterestSubscribed === shouldSubscribe) return;
+  if (shouldSubscribe) await client.addDeviceInterest("chat");
+  else await client.removeDeviceInterest("chat");
+  roomInterestSubscribed = shouldSubscribe;
+}
+
 function getBeamsClient() {
   if (!beamsClientPromise) {
     const initialization = (async () => {
@@ -533,8 +563,8 @@ function getBeamsClient() {
         serviceWorkerRegistration
       });
       await client.start();
-      await client.addDeviceInterest("chat");
       await client.addDeviceInterest("debug-chat");
+      await reconcileRoomInterest(client);
       return client;
     })();
     beamsClientPromise = initialization.catch(error => {
@@ -562,6 +592,7 @@ function subscribeToBeamsUser(uid) {
     const client = await getBeamsClient();
     if (session !== authGeneration || me?.uid !== uid) return;
     if (activeBeamsInterest === interest) {
+      await reconcileRoomInterest(client);
       updateNotificationButton();
       return;
     }
@@ -585,6 +616,7 @@ function subscribeToBeamsUser(uid) {
     activeBeamsInterest = interest;
     try {
       await set(ref(db, `notificationSubscribers/${uid}/${getBeamsDeviceId()}`), true);
+      await reconcileRoomInterest(client);
       updateNotificationButton();
     } catch (error) {
       activeBeamsInterest = null;
@@ -606,6 +638,28 @@ function subscribeToBeamsUser(uid) {
   return beamsSubscriptionQueue;
 }
 
+function syncRoomInterestForVisibility() {
+  const uid = me?.uid;
+  if (!uid || !beamsClientPromise || activeBeamsInterest !== `user_${uid}`
+    || !("Notification" in window) || Notification.permission !== "granted") return;
+  const session = authGeneration;
+  const operation = beamsSubscriptionQueue.then(async () => {
+    if (session !== authGeneration || me?.uid !== uid || activeBeamsInterest !== `user_${uid}`) return;
+    const client = await beamsClientPromise;
+    if (session !== authGeneration || me?.uid !== uid || activeBeamsInterest !== `user_${uid}`) return;
+    await reconcileRoomInterest(client);
+  });
+  beamsSubscriptionQueue = operation.catch(error => {
+    console.error("Could not sync room push interest with page visibility", error);
+  });
+  return beamsSubscriptionQueue;
+}
+
+const syncRoomInterestOnVisibilityChange = () => { void syncRoomInterestForVisibility(); };
+document.addEventListener("visibilitychange", syncRoomInterestOnVisibilityChange);
+window.addEventListener("focus", syncRoomInterestOnVisibilityChange);
+window.addEventListener("blur", syncRoomInterestOnVisibilityChange);
+
 function notificationBody(message) {
   if (message.toUid) return "";
   if (message.type === "image") return "📷 صورة";
@@ -619,19 +673,6 @@ function notificationBody(message) {
 
 async function sendPushNotification(title, body) {
   if (!CLOUDFLARE_WORKER_URL) return;
-  const uid = me?.uid;
-  const userInterest = uid ? `user_${uid}` : null;
-  let beamsClient = null, removedRoomInterest = false;
-  if (uid && beamsClientPromise && "Notification" in window
-    && Notification.permission === "granted" && activeBeamsInterest === userInterest) {
-    try {
-      beamsClient = await beamsClientPromise;
-      if (me?.uid === uid && Notification.permission === "granted" && activeBeamsInterest === userInterest) {
-        await beamsClient.removeDeviceInterest("chat");
-        removedRoomInterest = true;
-      }
-    } catch {}
-  }
   try {
     await fetch(CLOUDFLARE_WORKER_URL, {
       method: "POST",
@@ -639,14 +680,6 @@ async function sendPushNotification(title, body) {
       body: JSON.stringify({ interests: ["chat"], title, body, deep_link: location.href })
     });
   } catch {}
-  if (removedRoomInterest) {
-    setTimeout(async () => {
-      if (me?.uid !== uid || !("Notification" in window)
-        || Notification.permission !== "granted" || activeBeamsInterest !== userInterest) return;
-      try { await beamsClient.addDeviceInterest("chat"); }
-      catch {}
-    }, 2500);
-  }
 }
 
 /* Owner identity: the verified Google account with this email becomes the Owner.
@@ -2210,6 +2243,8 @@ EMOJIS.forEach(e => {
 });
 $("emoBtn").onclick = () => {
   closeStickerDrawer();
+  $("attachMenu").hidden = true;
+  $("att").setAttribute("aria-expanded", "false");
   emo.hidden = !emo.hidden;
 };
 
@@ -2306,6 +2341,8 @@ $("stickerBtn").onclick = () => {
   const open = drawer.hidden;
   drawer.hidden = !open;
   $("stickerBtn").setAttribute("aria-expanded", String(open));
+  $("attachMenu").hidden = true;
+  $("att").setAttribute("aria-expanded", "false");
   emo.hidden = true;
   if (open) selectStickerTab("ready");
 };
@@ -2415,8 +2452,30 @@ async function sendText() {
 }
 
 /* Attachments and polls */
-$("att").onclick = () => { closeStickerDrawer(); $("file").click(); };
-$("pollBtn").onclick = async () => {
+const attachMenu = $("attachMenu");
+$("att").onclick = () => {
+  closeStickerDrawer();
+  emo.hidden = true;
+  attachMenu.hidden = !attachMenu.hidden;
+  $("att").setAttribute("aria-expanded", String(!attachMenu.hidden));
+};
+attachMenu.addEventListener("click", event => {
+  const option = event.target.closest("[data-attach-accept]");
+  if (!option) return;
+  attachMenu.hidden = true;
+  $("att").setAttribute("aria-expanded", "false");
+  $("file").accept = option.dataset.attachAccept;
+  $("file").click();
+});
+document.addEventListener("click", event => {
+  if (!attachMenu.contains(event.target) && !event.target.closest("#att")) {
+    attachMenu.hidden = true;
+    $("att").setAttribute("aria-expanded", "false");
+  }
+});
+$("attachPollBtn").onclick = async () => {
+  attachMenu.hidden = true;
+  $("att").setAttribute("aria-expanded", "false");
   closeStickerDrawer();
   const fields = [
     { name: "question", label: "السؤال", required: true, maxLength: 180 },
@@ -2722,6 +2781,8 @@ let recStream = null, recChunks = [], recTimer = null, recStart = 0;
 let recPending = false, recRequestId = 0, recUid = null, recGeneration = 0;
 $("act").onclick = () => {
   closeStickerDrawer();
+  attachMenu.hidden = true;
+  $("att").setAttribute("aria-expanded", "false");
   emo.hidden = true;
   if (composer.classList.contains("has-text")) return sendText();
   if (composer.classList.contains("rec")) return stopRec(true);
