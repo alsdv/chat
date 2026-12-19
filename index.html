@@ -755,6 +755,7 @@ let authGeneration = 0;
 const rows = new Map();
 const voicePlayers = new WeakMap();
 let messageReadObserver = null, readReceiptRuleWarningShown = false;
+const pendingReadReceipts = new Set();
 let unreadMessages = 0;
 let replyTo = null;
 let ownerUid = null, usersMap = {}, settings = {}, emails = {}, offMsgs = null, offEmails = null, offPresence = null;
@@ -1524,6 +1525,9 @@ function render(id, message, force, previousId, preservePosition = false) {
   paintPoll(id);
   paintReadReceipt(id);
   observeMessageRead(id, row);
+  if (document.visibilityState === "visible" && (message.uid?.startsWith("anon_") ? message.uid.slice(5) : message.uid) !== me.uid) {
+    recordMessageRead(id);
+  }
   if (!force && !mine && !preservePosition && !wasAtBottom && last) unreadMessages++;
   updateScrollBottom();
   const ignoresMessageGesture = target => target.closest("button,a,video,.quote") || (!isSticker && target.closest("img"));
@@ -1857,14 +1861,21 @@ function removeRenderedMessage(id) {
 
 function recordMessageRead(id) {
   const message = rows.get(id)?.m;
-  if (!me || document.visibilityState !== "visible" || !message || message.reads?.[me.uid]) return;
-  set(ref(db, `messages/${id}/reads/${me.uid}`), serverTimestamp()).catch(error => {
-    console.error("Could not save the message read receipt", error);
-    if (!readReceiptRuleWarningShown) {
-      readReceiptRuleWarningShown = true;
-      notice("تعذّر تحديث علامات القراءة. تحقق من قواعد قاعدة البيانات.", true);
-    }
-  });
+  if (!me || document.visibilityState !== "visible" || !message) return;
+  const uid = me.uid;
+  const senderUid = message.uid?.startsWith("anon_") ? message.uid.slice(5) : message.uid;
+  const pendingKey = `${id}:${uid}`;
+  if (senderUid === uid || message.readBy?.[uid] || pendingReadReceipts.has(pendingKey)) return;
+  pendingReadReceipts.add(pendingKey);
+  set(ref(db, `messages/${id}/readBy/${uid}`), true)
+    .catch(error => {
+      console.error("Could not save the message read receipt", error);
+      if (!readReceiptRuleWarningShown) {
+        readReceiptRuleWarningShown = true;
+        notice("تعذّر تحديث علامات القراءة. تحقق من قواعد قاعدة البيانات.", true);
+      }
+    })
+    .finally(() => pendingReadReceipts.delete(pendingKey));
 }
 
 function observeMessageRead(id, row) {
@@ -1894,10 +1905,13 @@ function paintReadReceipt(id) {
   const record = rows.get(id);
   if (!record) return;
   const senderUid = record.m.uid?.startsWith("anon_") ? record.m.uid.slice(5) : record.m.uid;
-  const readers = Object.keys(record.m.reads || {}).filter(uid => uid !== senderUid && uid !== me?.uid).length;
-  const seen = readers >= 2;
+  const readers = new Set([
+    ...Object.entries(record.m.readBy || {}),
+    ...Object.entries(record.m.reads || {})
+  ].filter(([uid, value]) => !!value && uid !== senderUid && uid !== me?.uid).map(([uid]) => uid));
+  const seen = readers.size > 0;
   record.receipt.classList.toggle("seen", seen);
-  record.receipt.title = seen ? `تمت مشاهدة الرسالة بواسطة ${readers} أعضاء` : "بانتظار قراءة الأعضاء";
+  record.receipt.title = seen ? `تمت مشاهدة الرسالة بواسطة ${readers.size} أعضاء` : "بانتظار قراءة الأعضاء";
   record.receipt.setAttribute("aria-label", record.receipt.title);
 }
 
