@@ -286,6 +286,21 @@ textarea::placeholder{color:var(--muted)}
 #sheet{position:relative;width:min(480px,100%);height:100%;margin:0;padding:0;border:0;max-width:none;color:var(--text);background:var(--bg);display:flex;flex-direction:column}
 .ph{display:flex;align-items:center;justify-content:space-between;background:var(--panel);padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top))}
 .pc{display:flex;gap:8px;padding:12px;flex-wrap:wrap}
+#roomSwitcher{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#111b21;border-bottom:1px solid #ffffff0d}
+#roomSwitcher[hidden]{display:none}
+#roomSwitcher button{flex:1;min-width:0;padding:8px 10px;border:1px solid #ffffff12;border-radius:12px;background:var(--field);color:var(--muted);font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#roomSwitcher button.active{border-color:#00a88488;background:#123d37;color:#e9edef}
+#privateRoomAdmin{margin:0 12px 10px;padding:10px;border:1px solid #34464f;border-radius:12px;background:var(--panel)}
+.private-room-admin-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.private-room-admin-head b{font-size:.92rem}
+.private-room-admin-state{color:var(--muted);font-size:.76rem;margin-bottom:8px}
+.private-room-members{max-height:210px;overflow-y:auto}
+.private-room-member{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #ffffff0d}
+.private-room-member .av{width:30px;height:30px;font-size:.78rem}
+.private-room-member-info{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.84rem}
+.private-room-member button{flex:none;padding:6px 9px;border-radius:9px;background:var(--field);color:var(--text);font-size:.76rem}
+.private-room-member button.danger{background:#4a1d24!important;color:#ffb3bc}
+.private-room-owner-note{font-size:.72rem;color:var(--muted)}
 .pc button,.uact button,#bd button{background:var(--field);padding:8px 12px;border-radius:10px;font-size:.85rem}
 .pc button:hover,.uact button:hover{background:#34464f}
 button.danger{background:#4a1d24!important;color:#ffb3bc}
@@ -351,6 +366,10 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
     <button id="ownerBtn" class="obtn" type="button" hidden>👑 لوحة الأونر</button>
     <button id="logout" type="button">تسجيل الخروج</button>
   </header>
+  <nav id="roomSwitcher" hidden aria-label="التنقل بين الغرف">
+    <button id="generalRoomTab" type="button" aria-pressed="true" class="active">الغرفة العامة</button>
+    <button id="privateRoomTab" type="button" aria-pressed="false">غرفة خاصة 🔒</button>
+  </nav>
     <div id="annbar" hidden><span id="annTxt"></span><button id="annX" type="button" hidden>✕</button></div>
   <div id="pinbar" hidden><button id="pinMain" type="button"><span aria-hidden="true">📌</span><span class="pt"><b id="pinName"></b><span id="pinTxt"></span></span></button><button id="unpin" class="ib" type="button" aria-label="إلغاء التثبيت" hidden>✕</button></div>
   <div id="msgs" aria-live="polite"><div id="historyLoader" class="sys history-loader" hidden>جارٍ تحميل رسائل أقدم…</div><div id="empty" class="sys">لا توجد رسائل بعد. اكتب أول رسالة 👋</div></div>
@@ -430,6 +449,11 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
       <button id="fxAlert" type="button">🚨 إنذار للكل</button>
       <button id="clearBtn" class="danger" type="button">🗑️ مسح الكل</button>
     </div>
+    <section id="privateRoomAdmin" hidden aria-label="إدارة الغرفة الخاصة">
+      <div class="private-room-admin-head"><b>إدارة الغرفة الخاصة 🔒</b><button id="privateRoomNameButton" type="button">تفعيل الغرفة الخاصة</button></div>
+      <div id="privateRoomAdminState" class="private-room-admin-state">الغرفة غير مفعّلة.</div>
+      <div id="privateRoomMembers" class="private-room-members"></div>
+    </section>
     <input id="usearch" type="search" placeholder="ابحث بالاسم أو البريد" aria-label="بحث">
     <div id="ulist"></div>
   </dialog>
@@ -509,7 +533,7 @@ const PUSHER_BEAMS_INSTANCE_ID = "d0d84506-a493-4a44-8c5c-6adc6b1c3b9f";
 const CLOUDFLARE_WORKER_URL = "https://chat-alerts.ysshyshsyshssbisthbsbsh.workers.dev";
 let beamsClientPromise = null;
 let activeBeamsInterest = null;
-let roomInterestSubscribed = null;
+let roomInterestSubscriptions = new Set();
 let beamsSubscriptionQueue = Promise.resolve();
 const BEAMS_DEVICE_STORAGE_KEY = "chat-push-device-id";
 const pusherSdkReady = new Promise(resolve => {
@@ -590,10 +614,18 @@ function isPageForeground() {
 
 async function reconcileRoomInterest(client) {
   const shouldSubscribe = !isPageForeground();
-  if (roomInterestSubscribed === shouldSubscribe) return;
-  if (shouldSubscribe) await client.addDeviceInterest("chat");
-  else await client.removeDeviceInterest("chat");
-  roomInterestSubscribed = shouldSubscribe;
+  const desired = new Set();
+  if (shouldSubscribe) {
+    desired.add("chat");
+    if (canEnterPrivateRoom()) desired.add("chat-vip");
+  }
+  for (const interest of roomInterestSubscriptions) {
+    if (!desired.has(interest)) await client.removeDeviceInterest(interest);
+  }
+  for (const interest of desired) {
+    if (!roomInterestSubscriptions.has(interest)) await client.addDeviceInterest(interest);
+  }
+  roomInterestSubscriptions = desired;
 }
 
 function getBeamsClient() {
@@ -714,13 +746,13 @@ function notificationBody(message) {
   return message.text || "رسالة جديدة";
 }
 
-async function sendPushNotification(title, body) {
+async function sendPushNotification(title, body, room = activeRoom) {
   if (!CLOUDFLARE_WORKER_URL) return;
   try {
     await fetch(CLOUDFLARE_WORKER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ interests: ["chat"], title, body, deep_link: location.href })
+      body: JSON.stringify({ interests: [room === "general" ? "chat" : "chat-vip"], title, body, deep_link: location.href })
     });
   } catch {}
 }
@@ -760,11 +792,37 @@ let unreadMessages = 0;
 let replyTo = null;
 let ownerUid = null, usersMap = {}, settings = {}, emails = {}, offMsgs = null, offEmails = null, offPresence = null;
 let presenceMap = {}, typingTimer = null, presenceBaseText = "غرفة عامة", presenceSessionId = null, presenceHeartbeatTimer = null, presenceExpiryTimer = null, restoringDraft = false;
+let activeRoom = "general", roomGeneration = 0, privateMembers = {}, privateRoomName = "";
+let offRoomSettings = null, offPrivateMembers = null, offPrivateRoomName = null;
 const MESSAGE_PAGE_SIZE = 80;
 let oldestMessageKey = null, newestMessageKey = null, hasOlderMessages = false, loadingOlderMessages = false, initialMessagesReady = false, offMessagePages = [];
 const CACHED_SESSION_KEY = "cached_user_session";
 const menu = $("menu"), lb = $("lb"), emo = $("emo"), replybar = $("replybar"), composer = $("form"), panel = $("panel"), reactionPop = $("reactionPop");
 const notificationBtn = $("notificationBtn");
+
+function roomPath(resource, room = activeRoom) {
+  return room === "general" ? resource : `privateRooms/vip/${resource}`;
+}
+function roomMessagesPath(room = activeRoom) { return roomPath("messages", room); }
+function roomSettingsPath(room = activeRoom) { return roomPath("settings", room); }
+function roomSettingRef(child = "") {
+  const path = roomSettingsPath();
+  return ref(db, child ? `${path}/${child}` : path);
+}
+function roomPresencePath(room = activeRoom) { return roomPath("presence", room); }
+function roomPresenceRef(uid, sessionId, room = activeRoom) {
+  return ref(db, `${roomPresencePath(room)}/${uid}/${sessionId}`);
+}
+function roomMessageRef(id, child = "") {
+  const path = `${roomMessagesPath()}/${id}`;
+  return ref(db, child ? `${path}/${child}` : path);
+}
+function canAccessPrivateRoom(uid = me?.uid) {
+  return !!uid && (uid === ownerUid || privateMembers[uid] === true);
+}
+function canEnterPrivateRoom(uid = me?.uid) {
+  return !!privateRoomName && canAccessPrivateRoom(uid);
+}
 
 if ("serviceWorker" in navigator) {
   void getAppServiceWorkerRegistration().catch(error => {
@@ -898,7 +956,7 @@ function showCachedSession() {
 
 function setPresenceState(partial) {
   if (!me || !presenceSessionId) return;
-  set(ref(db, `presence/${me.uid}/${presenceSessionId}`), {
+  set(roomPresenceRef(me.uid, presenceSessionId), {
     ...presenceRecord(me),
     ...partial
   }).catch(error => console.error("Could not update presence", error));
@@ -921,7 +979,7 @@ function presenceRecord(user) {
 
 function refreshCurrentPresence() {
   if (!me || !presenceSessionId) return;
-  update(ref(db, `presence/${me.uid}/${presenceSessionId}`), presenceMetadata(me))
+  update(roomPresenceRef(me.uid, presenceSessionId), presenceMetadata(me))
     .catch(error => console.error("Could not refresh current presence metadata", error));
 }
 
@@ -1004,6 +1062,95 @@ document.addEventListener("keydown", event => {
     $("onlineMembersToggle").setAttribute("aria-expanded", "false");
   }
 });
+
+function watchRoomPresence() {
+  if (offPresence) { offPresence(); offPresence = null; }
+  presenceMap = {};
+  const session = authGeneration, roomSession = roomGeneration, path = roomPresencePath();
+  offPresence = onValue(ref(db, path), snapshot => {
+    if (session !== authGeneration || roomSession !== roomGeneration || !me) return;
+    presenceMap = snapshot.val() || {};
+    renderPresenceStatus();
+  }, error => {
+    if (session !== authGeneration || roomSession !== roomGeneration || !me) return;
+    console.error("Could not load room presence", error);
+    notice("تعذّر تحميل حالة الاتصال. تحقق من قواعد قاعدة البيانات.");
+  });
+  clearInterval(presenceExpiryTimer);
+  presenceExpiryTimer = setInterval(() => {
+    if (session === authGeneration && roomSession === roomGeneration && me) renderPresenceStatus();
+  }, 15_000);
+}
+
+function registerRoomPresence(user) {
+  clearInterval(presenceHeartbeatTimer);
+  presenceHeartbeatTimer = null;
+  const room = activeRoom, session = authGeneration, roomSession = roomGeneration;
+  const sessionId = presenceSessionId, presenceRef = roomPresenceRef(user.uid, sessionId, room);
+  const isCurrentSession = () => session === authGeneration && roomSession === roomGeneration
+    && me?.uid === user.uid && activeRoom === room && presenceSessionId === sessionId;
+  onDisconnect(presenceRef).remove()
+    .then(() => {
+      if (!isCurrentSession()) return;
+      return set(presenceRef, presenceRecord(user));
+    })
+    .then(() => {
+      if (!isCurrentSession()) return;
+      presenceHeartbeatTimer = setInterval(() => {
+        if (!isCurrentSession()) return;
+        update(presenceRef, presenceMetadata(user)).catch(error => console.error("Could not refresh presence heartbeat", error));
+      }, 25_000);
+    })
+    .catch(error => console.error("Could not register room presence", error));
+}
+
+function paintRoomSwitcher() {
+  const visible = !!me && canEnterPrivateRoom();
+  $("roomSwitcher").hidden = !visible;
+  $("generalRoomTab").classList.toggle("active", activeRoom === "general");
+  $("generalRoomTab").setAttribute("aria-pressed", String(activeRoom === "general"));
+  $("privateRoomTab").classList.toggle("active", activeRoom === "vip");
+  $("privateRoomTab").setAttribute("aria-pressed", String(activeRoom === "vip"));
+  $("privateRoomTab").textContent = privateRoomName || "غرفة خاصة 🔒";
+}
+
+async function switchRoom(room) {
+  if (!me || (room !== "general" && room !== "vip")) return false;
+  if (room === "vip" && !canEnterPrivateRoom()) {
+    notice("ليس لديك صلاحية دخول الغرفة الخاصة.", true);
+    return false;
+  }
+  if (room === activeRoom) return true;
+
+  const previousRoom = activeRoom;
+  const previousPresence = presenceSessionId && me ? roomPresenceRef(me.uid, presenceSessionId, previousRoom) : null;
+  clearTimeout(typingTimer); typingTimer = null;
+  setPresenceState({ typing: false, recording: false });
+  stopRec(false);
+  closeMenu(); cancelReply();
+  roomGeneration++;
+  clearInterval(presenceHeartbeatTimer); presenceHeartbeatTimer = null;
+  clearInterval(presenceExpiryTimer); presenceExpiryTimer = null;
+  if (offRoomSettings) { offRoomSettings(); offRoomSettings = null; }
+  if (offPresence) { offPresence(); offPresence = null; }
+  stopMessages();
+  if (previousPresence) remove(previousPresence).catch(error => console.error("Could not clear previous room presence", error));
+
+  activeRoom = room;
+  settings = {};
+  presenceMap = {};
+  lastSentAt = 0;
+  updatePrivateRoomUi();
+  watchRoomPresence();
+  watchRoomSettings();
+  registerRoomPresence(me);
+  applyState();
+  void syncRoomInterestForVisibility();
+  return true;
+}
+
+$("generalRoomTab").onclick = () => { void switchRoom("general"); };
+$("privateRoomTab").onclick = () => { void switchRoom("vip"); };
 
 function notice(text, isError = false) {
   const stack = $("toastStack");
@@ -1213,11 +1360,13 @@ function enter(user) {
   authGeneration++;
   window._loginTs = Date.now();
   if (me) {
-    if (presenceSessionId) remove(ref(db, `presence/${me.uid}/${presenceSessionId}`))
+    if (presenceSessionId) remove(roomPresenceRef(me.uid, presenceSessionId))
       .catch(error => console.error("Could not clear previous presence", error));
     stopRec(false); closeMenu(); cancelReply();
     if (playing) { playing.pause(); playing.currentTime = 0; playing = null; }
   }
+  roomGeneration++;
+  activeRoom = "general"; privateMembers = {}; privateRoomName = ""; settings = {};
   clearTimeout(typingTimer); typingTimer = null;
   me = user; ready = false; lastSentAt = 0;
   presenceSessionId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -1241,18 +1390,7 @@ function enter(user) {
     console.warn("This browser does not support web notifications.");
   }
   registerMe(user);
-  const presenceSession = authGeneration;
-  if (offPresence) { offPresence(); offPresence = null; }
-  offPresence = onValue(ref(db, "presence"), s => {
-    if (presenceSession !== authGeneration || !me) return;
-    presenceMap = s.val() || {};
-    renderPresenceStatus();
-  }, error => {
-    if (presenceSession !== authGeneration || !me) return;
-    console.error("Could not load presence", error);
-    notice("تعذّر تحميل حالة الاتصال. تحقق من قواعد قاعدة البيانات.");
-  });
-  presenceExpiryTimer = setInterval(renderPresenceStatus, 15_000);
+  watchRoomPresence();
   stopListening = watchAll();
   if (matchMedia("(pointer:fine)").matches) inp.focus();
 }
@@ -1263,12 +1401,14 @@ function leave() {
   clearInterval(presenceHeartbeatTimer); presenceHeartbeatTimer = null;
   clearInterval(presenceExpiryTimer); presenceExpiryTimer = null;
   if (me && presenceSessionId) {
-    remove(ref(db, `presence/${me.uid}/${presenceSessionId}`)).catch(error => console.error("Could not clear presence", error));
+    remove(roomPresenceRef(me.uid, presenceSessionId)).catch(error => console.error("Could not clear presence", error));
   }
   if (offPresence) { offPresence(); offPresence = null; }
   presenceMap = {};
   if (stopListening) stopListening();
   stopListening = null; authGeneration++; me = null; lastSentAt = 0;
+  roomGeneration++;
+  activeRoom = "general"; privateMembers = {}; privateRoomName = ""; settings = {};
   presenceSessionId = null;
   clearInterval(muteTimer); muteTimer = null;
   stopRec(false); closeMenu(); cancelReply(); rows.clear(); emo.hidden = true;
@@ -1276,9 +1416,10 @@ function leave() {
   box.replaceChildren(empty); unreadMessages = 0; updateScrollBottom();
   $("app").hidden = true; $("login").hidden = false;
   notificationBtn.hidden = true;
+  paintRoomSwitcher();
 }
 window.addEventListener("beforeunload", () => {
-  if (me && presenceSessionId) remove(ref(db, `presence/${me.uid}/${presenceSessionId}`))
+  if (me && presenceSessionId) remove(roomPresenceRef(me.uid, presenceSessionId))
     .catch(error => console.error("Could not clear presence on page close", error));
 });
 
@@ -1406,7 +1547,7 @@ function createPollCard(id, message) {
     button.style.setProperty("--poll-pct", percent + "%");
     button.setAttribute("aria-label", `${option}: ${percent}%`);
     button.append(el("span", null, option), el("span", null, `${percent}% · ${counts[index]}`));
-    button.onclick = () => set(ref(db, `messages/${id}/votes/${me.uid}`), index)
+    button.onclick = () => set(roomMessageRef(id, `votes/${me.uid}`), index)
       .catch(() => notice("تعذّر تسجيل صوتك في الاستطلاع.", true));
     card.append(button);
   });
@@ -1623,7 +1764,7 @@ document.addEventListener("click", event => {
 
 function react(id, emoji) {                 // same emoji again removes your reaction
   const cur = (rows.get(id)?.m.reactions || {})[me.uid];
-  set(ref(db, `messages/${id}/reactions/${me.uid}`), cur === emoji ? null : emoji)
+  set(roomMessageRef(id, `reactions/${me.uid}`), cur === emoji ? null : emoji)
     .catch(() => notice("تعذّر إرسال التفاعل. راجع قواعد قاعدة البيانات."));
 }
 
@@ -1694,9 +1835,10 @@ function createMessage(extra, customSender) {
 
 async function post(extra, customSender = null) {
   if (!me || !canSendMessage(customSender)) return false;
+  const room = activeRoom, messagesPath = roomMessagesPath(room);
   const message = createMessage(extra, customSender);
   try {
-    await push(ref(db, "messages"), message);
+    await push(ref(db, messagesPath), message);
     if (!customSender) lastSentAt = Date.now();
   } catch (error) {
     console.error("Could not save chat message", error);
@@ -1704,7 +1846,7 @@ async function post(extra, customSender = null) {
     return false;
   }
   const body = notificationBody(message);
-  if (body) void sendPushNotification(message.name || "مستخدم", body);
+  if (body) void sendPushNotification(message.name || "مستخدم", body, room);
   return true;
 }
 /* ---------- Owner & admin system ---------- */
@@ -1732,25 +1874,76 @@ function registerMe(u) {
     console.error("Could not update the current user's profile", error);
     if (me?.uid === u.uid) notice("تعذّر تحديث بيانات حسابك.");
   });
-  const presenceRef = ref(db, `presence/${u.uid}/${presenceSessionId}`);
-  const session = authGeneration;
-  onDisconnect(presenceRef).remove()
-    .then(() => {
-      if (session !== authGeneration || me?.uid !== u.uid) return;
-      return set(presenceRef, presenceRecord(u));
-    })
-    .then(() => {
-      if (session !== authGeneration || me?.uid !== u.uid) return;
-      presenceHeartbeatTimer = setInterval(() => {
-        if (session !== authGeneration || me?.uid !== u.uid) return;
-        update(presenceRef, presenceMetadata(u)).catch(error => console.error("Could not refresh presence heartbeat", error));
-      }, 25_000);
-    })
-    .catch(error => console.error("Could not register presence", error));
+  registerRoomPresence(u);
   if (u.email) set(ref(db, "emails/" + u.uid), u.email).catch(error => {
     console.error("Could not update the owner email index", error);
     if (me?.uid === u.uid) notice("تعذّر تحديث بيانات البريد الإلكتروني.");
   });
+}
+
+function watchRoomSettings() {
+  if (offRoomSettings) { offRoomSettings(); offRoomSettings = null; }
+  const session = authGeneration, roomSession = roomGeneration, room = activeRoom;
+  offRoomSettings = onValue(ref(db, roomSettingsPath(room)), snapshot => {
+    if (session !== authGeneration || roomSession !== roomGeneration || !me || room !== activeRoom) return;
+    settings = snapshot.val() || {};
+    applyState();
+  }, error => {
+    if (session !== authGeneration || roomSession !== roomGeneration || !me) return;
+    console.error("Could not load room settings", error);
+    rulesErr();
+  });
+}
+
+function watchPrivateRoomName() {
+  if (offPrivateRoomName) { offPrivateRoomName(); offPrivateRoomName = null; }
+  if (!me || !canAccessPrivateRoom()) {
+    privateRoomName = "";
+    updatePrivateRoomUi();
+    return;
+  }
+  const session = authGeneration;
+  offPrivateRoomName = onValue(ref(db, "privateRooms/vip/name"), snapshot => {
+    if (session !== authGeneration || !me || !canAccessPrivateRoom()) return;
+    privateRoomName = typeof snapshot.val() === "string" ? snapshot.val().trim() : "";
+    updatePrivateRoomUi();
+  }, error => {
+    if (session !== authGeneration || !me) return;
+    console.error("Could not load private room name", error);
+    notice("تعذّر تحميل اسم الغرفة الخاصة.", true);
+  });
+}
+
+function watchPrivateRoomAccess() {
+  if (offPrivateMembers) { offPrivateMembers(); offPrivateMembers = null; }
+  if (!me) return;
+  const session = authGeneration, owner = isOwner();
+  const membersPath = owner ? "privateRooms/vip/members" : `privateRooms/vip/members/${me.uid}`;
+  offPrivateMembers = onValue(ref(db, membersPath), snapshot => {
+    if (session !== authGeneration || !me) return;
+    privateMembers = owner
+      ? (snapshot.val() || {})
+      : (snapshot.val() === true ? { [me.uid]: true } : {});
+    watchPrivateRoomName();
+    updatePrivateRoomUi();
+    renderPanel();
+    void syncRoomInterestForVisibility();
+  }, error => {
+    if (session !== authGeneration || !me) return;
+    console.error("Could not load private room membership", error);
+    notice("تعذّر تحميل صلاحيات الغرفة الخاصة.", true);
+  });
+}
+
+function updatePrivateRoomUi() {
+  paintRoomSwitcher();
+  $("privateRoomNameButton").textContent = privateRoomName ? "تعديل اسمها" : "تفعيل الغرفة الخاصة";
+  $("privateRoomAdminState").textContent = privateRoomName
+    ? `الغرفة مفعّلة: ${privateRoomName}`
+    : "الغرفة غير مفعّلة.";
+  if (panel && !panel.hidden && isOwner()) renderPrivateRoomMembers();
+  if (activeRoom === "vip" && !canEnterPrivateRoom()) void switchRoom("general");
+  void syncRoomInterestForVisibility();
 }
 
 function watchAll() {
@@ -1772,6 +1965,7 @@ function watchAll() {
           if (me?.uid === ownerCandidate) notice("تعذّر تسجيل حساب الأونر.");
         });
       }
+      watchPrivateRoomAccess();
       refreshCurrentPresence();
       applyState();
     }, onError),
@@ -1782,15 +1976,16 @@ function watchAll() {
       refreshMentionPattern();
       applyState();
     }, onError),
-    onValue(ref(db, "settings"), s => {
-      if (!current()) return;
-      settings = s.val() || {}; applyState();
-    }, onError)
   ];
+  watchRoomSettings();
   return () => {
     offs.forEach(f => f()); stopMessages();
+    if (offRoomSettings) { offRoomSettings(); offRoomSettings = null; }
+    if (offPrivateMembers) { offPrivateMembers(); offPrivateMembers = null; }
+    if (offPrivateRoomName) { offPrivateRoomName(); offPrivateRoomName = null; }
     if (offEmails) { offEmails(); offEmails = null; }
     usersMap = {}; settings = {}; emails = {}; ownerUid = null;
+    privateMembers = {}; privateRoomName = "";
     panel.hidden = true; $("banned").hidden = true; $("pinbar").hidden = true;
     $("lockbar").hidden = true; $("ownerBtn").hidden = true; composer.hidden = false;
   };
@@ -1798,12 +1993,12 @@ function watchAll() {
 
 function startMessages() {
   if (offMsgs) return;
-  const session = authGeneration;
-  const current = () => session === authGeneration && !!me;
+  const session = authGeneration, roomSession = roomGeneration, messagesPath = roomMessagesPath();
+  const current = () => session === authGeneration && roomSession === roomGeneration && !!me;
   ready = false; initialMessagesReady = false; hasOlderMessages = false; oldestMessageKey = null; newestMessageKey = null;
   rows.clear(); historyLoader.hidden = true; empty.hidden = false; box.replaceChildren(historyLoader, empty);
   unreadMessages = 0; updateScrollBottom();
-  const q = query(ref(db, "messages"), orderByKey(), limitToLast(MESSAGE_PAGE_SIZE));
+  const q = query(ref(db, messagesPath), orderByKey(), limitToLast(MESSAGE_PAGE_SIZE));
   let errorReported = false;
   const reportError = error => {
     if (!current() || errorReported) return;
@@ -1826,7 +2021,7 @@ function startMessages() {
   }, reportError);
   const d = onChildRemoved(q, snap => {
     if (!current()) return;
-    get(ref(db, `messages/${snap.key}`)).then(latest => {
+    get(ref(db, `${messagesPath}/${snap.key}`)).then(latest => {
       if (current() && !latest.exists()) removeRenderedMessage(snap.key);
     }).catch(reportError);
   }, reportError);
@@ -1867,7 +2062,7 @@ function recordMessageRead(id) {
   const pendingKey = `${id}:${uid}`;
   if (senderUid === uid || message.readBy?.[uid] || pendingReadReceipts.has(pendingKey)) return;
   pendingReadReceipts.add(pendingKey);
-  set(ref(db, `messages/${id}/readBy/${uid}`), true)
+  set(roomMessageRef(id, `readBy/${uid}`), true)
     .catch(error => {
       console.error("Could not save the message read receipt", error);
       if (!readReceiptRuleWarningShown) {
@@ -1917,15 +2112,15 @@ function paintReadReceipt(id) {
 
 async function loadOlderMessages() {
   if (!me || !initialMessagesReady || !hasOlderMessages || !oldestMessageKey || loadingOlderMessages) return;
-  const session = authGeneration, cursor = oldestMessageKey;
+  const session = authGeneration, roomSession = roomGeneration, messagesPath = roomMessagesPath(), cursor = oldestMessageKey;
   const previousHeight = box.scrollHeight, previousTop = box.scrollTop;
   loadingOlderMessages = true;
   historyLoader.textContent = "جارٍ تحميل رسائل أقدم…";
   historyLoader.hidden = false;
-  const olderQuery = query(ref(db, "messages"), orderByKey(), endBefore(cursor), limitToLast(MESSAGE_PAGE_SIZE));
+  const olderQuery = query(ref(db, messagesPath), orderByKey(), endBefore(cursor), limitToLast(MESSAGE_PAGE_SIZE));
   try {
     const snapshot = await get(olderQuery);
-    if (session !== authGeneration || !me) return;
+    if (session !== authGeneration || roomSession !== roomGeneration || !me) return;
     const pageSize = snapshot.numChildren();
     if (!pageSize) {
       hasOlderMessages = false;
@@ -1939,33 +2134,33 @@ async function loadOlderMessages() {
     });
     oldestMessageKey = firstKey;
     hasOlderMessages = pageSize === MESSAGE_PAGE_SIZE;
-    const pageRange = query(ref(db, "messages"), orderByKey(), startAt(firstKey), endAt(previousId));
+    const pageRange = query(ref(db, messagesPath), orderByKey(), startAt(firstKey), endAt(previousId));
     const changed = onChildChanged(pageRange, snap => {
-      if (session !== authGeneration || !me) return;
+      if (session !== authGeneration || roomSession !== roomGeneration || !me) return;
       const row = rows.get(snap.key);
       if (row) { row.m = snap.val(); paintRx(snap.key); paintName(snap.key); paintPoll(snap.key); paintReadReceipt(snap.key); }
     }, error => {
-      if (session === authGeneration && me) {
+      if (session === authGeneration && roomSession === roomGeneration && me) {
         console.error("Could not monitor an older message page", error);
         notice("تعذّر تحديث الرسائل الأقدم.");
       }
     });
     const removed = onChildRemoved(pageRange, snap => {
-      if (session === authGeneration && me) removeRenderedMessage(snap.key);
+      if (session === authGeneration && roomSession === roomGeneration && me) removeRenderedMessage(snap.key);
     }, error => {
-      if (session === authGeneration && me) {
+      if (session === authGeneration && roomSession === roomGeneration && me) {
         console.error("Could not monitor removed messages in an older page", error);
         notice("تعذّر مزامنة حذف رسالة أقدم.");
       }
     });
     offMessagePages.push(() => { changed(); removed(); });
   } catch (error) {
-    if (session === authGeneration && me) {
+    if (session === authGeneration && roomSession === roomGeneration && me) {
       console.error("Could not load an older message page", error);
       notice("تعذّر تحميل الرسائل الأقدم.");
     }
   } finally {
-    if (session === authGeneration) {
+    if (session === authGeneration && roomSession === roomGeneration) {
       historyLoader.hidden = true;
       loadingOlderMessages = false;
       box.scrollTop = previousTop + box.scrollHeight - previousHeight;
@@ -2092,7 +2287,8 @@ function applyState() {
   if (typeof my.muted === "number" && my.muted > Date.now()) muteTimer = setInterval(checkLock, 1000);
 
   const slowTxt = settings.slowMode ? ` · 🐢 ${settings.slowMode}ث` : "";
-  presenceBaseText = (locked ? "غرفة عامة · 🔒 مقفلة" : "غرفة عامة") + slowTxt;
+  const roomTitle = activeRoom === "general" ? "غرفة عامة" : privateRoomName || "غرفة خاصة 🔒";
+  presenceBaseText = (locked ? `${roomTitle} · 🔒 مقفلة` : roomTitle) + slowTxt;
   $("meName").textContent = my.customName || nameOf(me);
   $("meName").disabled = !canChangeOwnName();
   $("meName").title = canChangeOwnName() ? "اضغط لتغيير اسمك" : "لا تملك صلاحية تغيير الاسم الشخصي";
@@ -2132,8 +2328,8 @@ menu.append(pinB, delB);
 function togglePin(id) {
   if (!hasPerm("pin")) return;
   const r = rows.get(id); if (!r) return;
-  if (settings.pinned && settings.pinned.id === id) return remove(ref(db, "settings/pinned")).catch(fail);
-  set(ref(db, "settings/pinned"), { id, name: r.m.name || "مستخدم", text: snip(r.m) }).catch(fail);
+  if (settings.pinned && settings.pinned.id === id) return remove(roomSettingRef("pinned")).catch(fail);
+  set(roomSettingRef("pinned"), { id, name: r.m.name || "مستخدم", text: snip(r.m) }).catch(fail);
 }
 function canDeleteMessage(id) {
   const message = rows.get(id)?.m;
@@ -2145,8 +2341,8 @@ function canDeleteMessage(id) {
 }
 function delMsg(id) {
   if (!canDeleteMessage(id)) return;
-  remove(ref(db, "messages/" + id)).then(() => notice("تم حذف الرسالة.")).catch(fail);
-  if (isStaff() && settings.pinned && settings.pinned.id === id) remove(ref(db, "settings/pinned")).catch(fail);
+  remove(roomMessageRef(id)).then(() => notice("تم حذف الرسالة.")).catch(fail);
+  if (isStaff() && settings.pinned && settings.pinned.id === id) remove(roomSettingRef("pinned")).catch(fail);
 }
 function paintPin() {
   const p = settings.pinned;
@@ -2156,19 +2352,20 @@ function paintPin() {
   $("unpin").hidden = !hasPerm("pin");
 }
 $("pinMain").onclick = () => { if (settings.pinned) jump(settings.pinned.id); };
-$("unpin").onclick = () => { if (hasPerm("pin")) remove(ref(db, "settings/pinned")).catch(fail); };
-$("annX").onclick = () => { if (hasPerm("ann")) remove(ref(db, "settings/announcement")).catch(fail); };
+$("unpin").onclick = () => { if (hasPerm("pin")) remove(roomSettingRef("pinned")).catch(fail); };
+$("annX").onclick = () => { if (hasPerm("ann")) remove(roomSettingRef("announcement")).catch(fail); };
 
 /* ---------- God Mode Owner Panel ---------- */
 let bdUid = null, ownerProfileTarget = null;
 $("ownerBtn").onclick = () => { panel.hidden = false; renderPanel(); };
+$("privateRoomNameButton").onclick = () => { void editPrivateRoomName(); };
 $("pClose").onclick = () => { panel.hidden = true; };
 panel.onclick = e => { if (e.target === panel) panel.hidden = true; };
 $("usearch").oninput = renderPanel;
 $("bnOut").onclick = signOutSafely;
 $("lockBtn").onclick = () => {
   if (!hasPerm("lock")) return;
-  set(ref(db, "settings/locked"), settings.locked ? null : true).catch(fail);
+  set(roomSettingRef("locked"), settings.locked ? null : true).catch(fail);
 };
 
 const SLOW_STEPS = [0, 3, 10, 30];
@@ -2176,12 +2373,12 @@ $("slowBtn").onclick = () => {
   if (!hasPerm("lock")) return;
   const cur = settings.slowMode || 0;
   const next = SLOW_STEPS[(SLOW_STEPS.indexOf(cur) + 1) % SLOW_STEPS.length];
-  set(ref(db, "settings/slowMode"), next || null).catch(fail);
+  set(roomSettingRef("slowMode"), next || null).catch(fail);
 };
 $("annBtn").onclick = async () => {
   if (!hasPerm("ann")) return;
   const txt = await requestText("الإعلان العام", "نص الإعلان (اتركه فارغاً للإلغاء)", settings.announcement || "", { multiline: true });
-  if (txt !== null) set(ref(db, "settings/announcement"), txt.trim() || null).catch(fail);
+  if (txt !== null) set(roomSettingRef("announcement"), txt.trim() || null).catch(fail);
 };
 $("ghostBtn").onclick = async () => {
   const sender = await requestText("رسالة باسم مستعار", "الاسم المستعار", "النظام 🤖", { required: true, maxLength: 80 });
@@ -2189,15 +2386,15 @@ $("ghostBtn").onclick = async () => {
   const txt = await requestText("رسالة باسم مستعار", `الرسالة التي ستظهر باسم (${sender})`, "", { multiline: true, required: true });
   if (txt && txt.trim()) { post({ type: "text", text: txt.trim() }, { name: sender.trim() }); panel.hidden = true; }
 };
-$("fxConfetti").onclick = () => set(ref(db, "settings/fx"), { type: "confetti", ts: Date.now() }).catch(fail);
-$("fxQuake").onclick = () => set(ref(db, "settings/fx"), { type: "quake", ts: Date.now() }).catch(fail);
+$("fxConfetti").onclick = () => set(roomSettingRef("fx"), { type: "confetti", ts: Date.now() }).catch(fail);
+$("fxQuake").onclick = () => set(roomSettingRef("fx"), { type: "quake", ts: Date.now() }).catch(fail);
 $("fxAlert").onclick = async () => {
   const txt = await requestText("تنبيه الإدارة", "رسالة الإنذار للجميع", "", { multiline: true, required: true });
-  if (txt && txt.trim()) set(ref(db, "settings/fx"), { type: "alert", text: txt.trim(), ts: Date.now() }).catch(fail);
+  if (txt && txt.trim()) set(roomSettingRef("fx"), { type: "alert", text: txt.trim(), ts: Date.now() }).catch(fail);
 };
 $("clearBtn").onclick = async () => {
   if (!await confirmAction("مسح المحادثة", "حذف كل الرسائل نهائياً؟ لا يمكن التراجع عن هذا الإجراء.", "حذف الكل")) return;
-  remove(ref(db, "messages")).then(() => remove(ref(db, "settings/pinned"))).then(() => notice("تم مسح المحادثة.")).catch(fail);
+  remove(ref(db, roomMessagesPath())).then(() => remove(roomSettingRef("pinned"))).then(() => notice("تم مسح المحادثة.")).catch(fail);
 };
 $("myNameBtn").onclick = async () => {
   const cur = (usersMap[me.uid] || {}).customName || nameOf(me);
@@ -2339,6 +2536,59 @@ function createUserRow(id, user, owner) {
   return row;
 }
 
+function renderPrivateRoomMembers() {
+  const list = $("privateRoomMembers");
+  if (!isOwner()) {
+    list.replaceChildren();
+    return;
+  }
+  const rows = Object.entries(usersMap).sort(([a], [b]) => a === ownerUid ? -1 : b === ownerUid ? 1 : 0);
+  if (!rows.length) {
+    list.replaceChildren(el("div", "online-members-empty", "لا يوجد أعضاء مسجلون بعد."));
+    return;
+  }
+  list.replaceChildren(...rows.map(([uid, user]) => {
+    const row = el("div", "private-room-member");
+    row.dataset.uid = uid;
+    const name = user.customName || user.name || "مستخدم";
+    row.append(avatar(name, user), el("div", "private-room-member-info", name));
+    if (uid === ownerUid) {
+      row.append(el("span", "private-room-owner-note", "صلاحية دائمة"));
+    } else {
+      const member = privateMembers[uid] === true;
+      const button = el("button", member ? "danger" : null, member ? "إزالة من الخاصة" : "إضافة للغرفة الخاصة");
+      button.type = "button";
+      button.dataset.uid = uid;
+      button.onclick = () => { void togglePrivateRoomMember(uid); };
+      row.append(button);
+    }
+    return row;
+  }));
+}
+
+async function togglePrivateRoomMember(uid) {
+  if (!isOwner() || !uid || uid === ownerUid) return;
+  const memberRef = ref(db, `privateRooms/vip/members/${uid}`);
+  try {
+    if (privateMembers[uid] === true) await remove(memberRef);
+    else await set(memberRef, true);
+  } catch (error) {
+    fail(error);
+  }
+}
+
+async function editPrivateRoomName() {
+  if (!isOwner()) return;
+  const name = await requestText(
+    privateRoomName ? "تعديل اسم الغرفة الخاصة" : "تفعيل الغرفة الخاصة",
+    "اسم الغرفة",
+    privateRoomName || "غرفة خاصة 🔒",
+    { required: true, maxLength: 80 }
+  );
+  if (name === null || !name.trim()) return;
+  set(ref(db, "privateRooms/vip/name"), name.trim()).catch(fail);
+}
+
 function updatePanelControls(owner, canManageMembers) {
   $("lockBtn").hidden = !owner && !hasPerm("lock");
   $("slowBtn").hidden = !owner && !hasPerm("lock");
@@ -2356,6 +2606,10 @@ function updatePanelControls(owner, canManageMembers) {
 function renderPanel() {
   if (panel.hidden) return;
   const owner = isOwner();
+  $("privateRoomAdmin").hidden = !owner;
+  $("privateRoomNameButton").textContent = privateRoomName ? "تعديل اسمها" : "تفعيل الغرفة الخاصة";
+  $("privateRoomAdminState").textContent = privateRoomName ? `الغرفة مفعّلة: ${privateRoomName}` : "الغرفة غير مفعّلة.";
+  if (owner) renderPrivateRoomMembers();
   const canManageMembers = owner || hasPerm("mute") || hasPerm("moderate") || hasPerm("profile");
   updatePanelControls(owner, canManageMembers);
   const queryText = $("usearch").value.trim().toLowerCase();
