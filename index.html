@@ -288,8 +288,8 @@ textarea::placeholder{color:var(--muted)}
 .pc{display:flex;gap:8px;padding:12px;flex-wrap:wrap}
 #roomSwitcher{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#111b21;border-bottom:1px solid #ffffff0d}
 #roomSwitcher[hidden]{display:none}
-#roomSwitcher button{flex:1;min-width:0;padding:8px 10px;border:1px solid #ffffff12;border-radius:12px;background:var(--field);color:var(--muted);font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#roomSwitcher button.active{border-color:#00a88488;background:#123d37;color:#e9edef}
+#roomSwitcher button{flex:1;min-width:0;padding:8px 10px;border:1px solid #ffffff12;border-radius:12px;background:#202c33;color:#8696a0;font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#roomSwitcher button.active{border-color:#00a884;background:#00a884;color:#fff}
 #privateRoomAdmin{margin:0 12px 10px;padding:10px;border:1px solid #34464f;border-radius:12px;background:var(--panel)}
 .private-room-admin-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .private-room-admin-head b{font-size:.92rem}
@@ -367,8 +367,8 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
     <button id="logout" type="button">تسجيل الخروج</button>
   </header>
   <nav id="roomSwitcher" hidden aria-label="التنقل بين الغرف">
-    <button id="generalRoomTab" type="button" aria-pressed="true" class="active">الغرفة العامة</button>
-    <button id="privateRoomTab" type="button" aria-pressed="false">غرفة خاصة 🔒</button>
+    <button id="generalRoomTab" type="button" aria-pressed="true" class="active">💬 الغرفة العامة</button>
+    <button id="privateRoomTab" type="button" aria-pressed="false">🔒 غرفة خاصة</button>
   </nav>
     <div id="annbar" hidden><span id="annTxt"></span><button id="annX" type="button" hidden>✕</button></div>
   <div id="pinbar" hidden><button id="pinMain" type="button"><span aria-hidden="true">📌</span><span class="pt"><b id="pinName"></b><span id="pinTxt"></span></span></button><button id="unpin" class="ib" type="button" aria-label="إلغاء التثبيت" hidden>✕</button></div>
@@ -609,16 +609,14 @@ function checkForServiceWorkerUpdate() {
 }
 
 function isPageForeground() {
-  return document.visibilityState === "visible" && document.hasFocus();
+  return document.visibilityState === "visible";
 }
 
 async function reconcileRoomInterest(client) {
-  const shouldSubscribe = !isPageForeground();
+  const isForeground = isPageForeground();
   const desired = new Set();
-  if (shouldSubscribe) {
-    desired.add("chat");
-    if (canEnterPrivateRoom()) desired.add("chat-vip");
-  }
+  if (!isForeground || activeRoom !== "general") desired.add("chat");
+  if (canEnterPrivateRoom() && (!isForeground || activeRoom !== "vip")) desired.add("chat-vip");
   for (const interest of roomInterestSubscriptions) {
     if (!desired.has(interest)) await client.removeDeviceInterest(interest);
   }
@@ -792,7 +790,7 @@ let unreadMessages = 0;
 let replyTo = null;
 let ownerUid = null, usersMap = {}, settings = {}, emails = {}, offMsgs = null, offEmails = null, offPresence = null;
 let presenceMap = {}, typingTimer = null, presenceBaseText = "غرفة عامة", presenceSessionId = null, presenceHeartbeatTimer = null, presenceExpiryTimer = null, restoringDraft = false;
-let activeRoom = "general", roomGeneration = 0, privateMembers = {}, privateRoomName = "";
+let activeRoom = "general", roomGeneration = 0, privateMembers = {}, privateRoomName = "", autoSelectPrivateRoom = false;
 let offRoomSettings = null, offPrivateMembers = null, offPrivateRoomName = null;
 const MESSAGE_PAGE_SIZE = 80;
 let oldestMessageKey = null, newestMessageKey = null, hasOlderMessages = false, loadingOlderMessages = false, initialMessagesReady = false, offMessagePages = [];
@@ -821,7 +819,7 @@ function canAccessPrivateRoom(uid = me?.uid) {
   return !!uid && (uid === ownerUid || privateMembers[uid] === true);
 }
 function canEnterPrivateRoom(uid = me?.uid) {
-  return !!privateRoomName && canAccessPrivateRoom(uid);
+  return canAccessPrivateRoom(uid);
 }
 
 if ("serviceWorker" in navigator) {
@@ -1111,7 +1109,8 @@ function paintRoomSwitcher() {
   $("generalRoomTab").setAttribute("aria-pressed", String(activeRoom === "general"));
   $("privateRoomTab").classList.toggle("active", activeRoom === "vip");
   $("privateRoomTab").setAttribute("aria-pressed", String(activeRoom === "vip"));
-  $("privateRoomTab").textContent = privateRoomName || "غرفة خاصة 🔒";
+  $("generalRoomTab").textContent = "💬 الغرفة العامة";
+  $("privateRoomTab").textContent = privateRoomName || "🔒 غرفة خاصة";
 }
 
 async function switchRoom(room) {
@@ -1366,7 +1365,7 @@ function enter(user) {
     if (playing) { playing.pause(); playing.currentTime = 0; playing = null; }
   }
   roomGeneration++;
-  activeRoom = "general"; privateMembers = {}; privateRoomName = ""; settings = {};
+  activeRoom = "general"; privateMembers = {}; privateRoomName = ""; autoSelectPrivateRoom = true; settings = {};
   clearTimeout(typingTimer); typingTimer = null;
   me = user; ready = false; lastSentAt = 0;
   presenceSessionId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -1408,7 +1407,7 @@ function leave() {
   if (stopListening) stopListening();
   stopListening = null; authGeneration++; me = null; lastSentAt = 0;
   roomGeneration++;
-  activeRoom = "general"; privateMembers = {}; privateRoomName = ""; settings = {};
+  activeRoom = "general"; privateMembers = {}; privateRoomName = ""; autoSelectPrivateRoom = false; settings = {};
   presenceSessionId = null;
   clearInterval(muteTimer); muteTimer = null;
   stopRec(false); closeMenu(); cancelReply(); rows.clear(); emo.hidden = true;
@@ -1924,6 +1923,10 @@ function watchPrivateRoomAccess() {
     privateMembers = owner
       ? (snapshot.val() || {})
       : (snapshot.val() === true ? { [me.uid]: true } : {});
+    if (autoSelectPrivateRoom) {
+      autoSelectPrivateRoom = false;
+      if (canEnterPrivateRoom()) void switchRoom("vip");
+    }
     watchPrivateRoomName();
     updatePrivateRoomUi();
     renderPanel();
