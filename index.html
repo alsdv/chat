@@ -281,8 +281,8 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 .urow{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;padding:10px 12px;border-bottom:1px solid #1b2a33}
 .uinfo{min-width:0}
 .uinfo .sub{overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:right}
-.uact{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
-.uact button.admin-permissions{position:relative;z-index:2;cursor:pointer;pointer-events:auto}
+.uact{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.uact button.admin-permissions{position:relative;z-index:5;cursor:pointer;pointer-events:auto}
 .uact button .uact-label{pointer-events:none}
 .tag{font-size:.7rem;color:var(--muted)}
 .tag.bad{color:var(--danger)}
@@ -468,13 +468,13 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
   <div class="bdbox">
     <b id="permTitle">صلاحيات الأدمن</b>
     <div class="perm-grid">
-      <label><input type="checkbox" id="pDel"> حذف رسائل الأعضاء</label>
+      <label><input type="checkbox" id="pDel"> حذف رسائل الأعضاء والوسائط</label>
       <label><input type="checkbox" id="pPin"> تثبيت وإلغاء تثبيت الرسائل</label>
-      <label><input type="checkbox" id="pLock"> قفل وفتح الدردشة</label>
-      <label><input type="checkbox" id="pAnn"> إرسال وحذف الإعلانات</label>
-      <label><input type="checkbox" id="pMute"> كتم الأعضاء</label>
-      <label><input type="checkbox" id="pName"> تغيير الاسم الشخصي</label>
-      <label><input type="checkbox" id="pMedia"> حذف الصور والفيديوهات والملفات</label>
+      <label><input type="checkbox" id="pMute"> كتم وفك كتم الأعضاء</label>
+      <label><input type="checkbox" id="pModerate"> حظر وطرد الأعضاء المخالفين</label>
+      <label><input type="checkbox" id="pLock"> قفل وفتح الدردشة ووضع التباطؤ (Slow Mode)</label>
+      <label><input type="checkbox" id="pAnn"> إرسال وتعديل إعلانات الغرفة</label>
+      <label><input type="checkbox" id="pProfile"> تعديل أسماء وصور الأعضاء</label>
     </div>
     <div class="bdrow"><button id="permSave" type="button">حفظ الصلاحيات</button><button id="permX" type="button">إلغاء</button></div>
   </div>
@@ -1606,8 +1606,13 @@ async function post(extra, customSender = null) {
 /* ---------- Owner & admin system ---------- */
 const isOwner = () => !!me && ownerUid === me.uid;
 const isStaff = () => !!me && (isOwner() || (usersMap[me.uid] || {}).role === "admin");
-const hasPerm = p => isOwner() || ((usersMap[me?.uid] || {}).role === "admin" && !!(usersMap[me?.uid]?.perms || {})[p]);
-const canChangeOwnName = () => isOwner() || (usersMap[me?.uid] || {}).role !== "admin" || hasPerm("name");
+const hasPerm = p => {
+  if (isOwner()) return true;
+  const user = usersMap[me?.uid] || {};
+  const perms = user.perms || {};
+  return user.role === "admin" && (!!perms[p] || (p === "del" && !!perms.media));
+};
+const canChangeOwnName = () => true;
 const fail = error => {
   console.error("Firebase operation failed", error);
   notice("تعذّر تنفيذ الإجراء. تأكد من نشر قواعد قاعدة البيانات الجديدة.", true);
@@ -1930,7 +1935,7 @@ function applyState() {
     console.error("Could not load the owner email index", error);
     notice("تعذّر تحميل فهرس البريد الإلكتروني.");
   });
-  const canManagePanel = isOwner() || hasPerm("lock") || hasPerm("mute");
+  const canManagePanel = isOwner() || ["lock", "mute", "moderate", "profile", "ann"].some(hasPerm);
   $("ownerBtn").hidden = !canManagePanel;
   $("ownerBtn").textContent = isOwner() ? "👑 لوحة الأونر" : "🛡️ لوحة الأدمن";
   $("panelTitle").textContent = isOwner() ? "👑 لوحة الأونر" : "🛡️ لوحة الأدمن";
@@ -2003,6 +2008,7 @@ pinB.setAttribute("aria-label", "تثبيت"); delB.setAttribute("aria-label", "
 menu.append(pinB, delB);
 
 function togglePin(id) {
+  if (!hasPerm("pin")) return;
   const r = rows.get(id); if (!r) return;
   if (settings.pinned && settings.pinned.id === id) return remove(ref(db, "settings/pinned")).catch(fail);
   set(ref(db, "settings/pinned"), { id, name: r.m.name || "مستخدم", text: snip(r.m) }).catch(fail);
@@ -2010,11 +2016,10 @@ function togglePin(id) {
 function canDeleteMessage(id) {
   const message = rows.get(id)?.m;
   if (!message || !me) return false;
-  const isMedia = ["image", "video", "file", "sticker"].includes(message.type);
-  if (!ownerUid) return message.uid === me.uid || (isMedia ? hasPerm("media") : hasPerm("del"));
+  if (!ownerUid) return message.uid === me.uid || hasPerm("del");
   const ownerMessage = message.uid === ownerUid || message.uid === `anon_${ownerUid}`;
   if (ownerMessage) return isOwner();
-  return message.uid === me.uid || isOwner() || (isMedia ? hasPerm("media") : hasPerm("del"));
+  return message.uid === me.uid || isOwner() || hasPerm("del");
 }
 function delMsg(id) {
   if (!canDeleteMessage(id)) return;
@@ -2029,8 +2034,8 @@ function paintPin() {
   $("unpin").hidden = !hasPerm("pin");
 }
 $("pinMain").onclick = () => { if (settings.pinned) jump(settings.pinned.id); };
-$("unpin").onclick = () => remove(ref(db, "settings/pinned")).catch(fail);
-$("annX").onclick = () => remove(ref(db, "settings/announcement")).catch(fail);
+$("unpin").onclick = () => { if (hasPerm("pin")) remove(ref(db, "settings/pinned")).catch(fail); };
+$("annX").onclick = () => { if (hasPerm("ann")) remove(ref(db, "settings/announcement")).catch(fail); };
 
 /* ---------- God Mode Owner Panel ---------- */
 let bdUid = null, ownerProfileTarget = null;
@@ -2046,11 +2051,13 @@ $("lockBtn").onclick = () => {
 
 const SLOW_STEPS = [0, 3, 10, 30];
 $("slowBtn").onclick = () => {
+  if (!hasPerm("lock")) return;
   const cur = settings.slowMode || 0;
   const next = SLOW_STEPS[(SLOW_STEPS.indexOf(cur) + 1) % SLOW_STEPS.length];
   set(ref(db, "settings/slowMode"), next || null).catch(fail);
 };
 $("annBtn").onclick = async () => {
+  if (!hasPerm("ann")) return;
   const txt = await requestText("الإعلان العام", "نص الإعلان (اتركه فارغاً للإلغاء)", settings.announcement || "", { multiline: true });
   if (txt !== null) set(ref(db, "settings/announcement"), txt.trim() || null).catch(fail);
 };
@@ -2114,22 +2121,25 @@ async function sendPrivateMessage(id, user) {
 }
 
 async function renameUser(id, user) {
+  if (!isOwner() && !hasPerm("profile")) return;
   const name = await requestText("تغيير اسم العضو", "الاسم الجديد (اتركه فارغاً لإرجاع الاسم الأصلي)", user.customName || user.name || "", { maxLength: 100 });
   if (name !== null) flag(id, "customName", name.trim() || null);
 }
 
 function updateUserPhoto(id, user) {
-  if (!isOwner() || !usersMap[id]) return;
+  if ((!isOwner() && !hasPerm("profile")) || !usersMap[id]) return;
   ownerProfileTarget = id;
   $("ownerProfileFile").click();
 }
 
 function kickUser(id) {
+  if (id === ownerUid || (!isOwner() && !hasPerm("moderate"))) return;
   flag(id, "kickAt", Date.now());
   notice("تم إرسال طلب الطرد.");
 }
 
 async function toggleUserBan(id, user) {
+  if (id === ownerUid || (!isOwner() && !hasPerm("moderate"))) return;
   if (!user.banned && !await confirmAction("حظر عضو", `حظر ${user.customName || user.name || "هذا المستخدم"} نهائياً؟`, "حظر")) return;
   flag(id, "banned", user.banned ? null : true);
 }
@@ -2154,7 +2164,17 @@ function createOwnerActions(id, user) {
 
 function createUserActions(id, user, owner) {
   if (owner) return createOwnerActions(id, user);
-  return [[isMuted(user) ? "فك الكتم" : "⏱️ كتم", () => muteUser(id, user)]];
+  const actions = [];
+  if (hasPerm("mute")) actions.push([isMuted(user) ? "فك الكتم" : "⏱️ كتم", () => muteUser(id, user)]);
+  if (hasPerm("moderate")) {
+    actions.push(["👢 طرد فوري", () => kickUser(id)]);
+    actions.push([user.banned ? "رفع الحظر" : "🚫 حظر", () => toggleUserBan(id, user), user.banned ? "" : "danger"]);
+  }
+  if (hasPerm("profile")) {
+    actions.push(["✏️ تغيير الاسم", () => renameUser(id, user)]);
+    actions.push(["🖼️ صورة شخصية", () => updateUserPhoto(id, user)]);
+  }
+  return actions;
 }
 
 function createActionBar(actions) {
@@ -2189,19 +2209,22 @@ function createUserRow(id, user, owner) {
   appendUserStatus(name, user);
   info.append(name, el("div", "sub", emails[id] || ""));
   row.append(avatar(user.customName || user.name || "؟", user), info);
-  if (id !== ownerUid && (owner || hasPerm("mute"))) {
+  const canManageMembers = owner || hasPerm("mute") || hasPerm("moderate") || hasPerm("profile");
+  if (id !== ownerUid && canManageMembers) {
     const actions = createUserActions(id, user, owner);
     if (actions.length) row.append(createActionBar(actions));
   }
   return row;
 }
 
-function updatePanelControls(owner, canMute) {
+function updatePanelControls(owner, canManageMembers) {
   $("lockBtn").hidden = !owner && !hasPerm("lock");
-  ["slowBtn", "annBtn", "myNameBtn", "anonBtn", "ghostBtn", "fxConfetti", "fxQuake", "fxAlert", "clearBtn"]
+  $("slowBtn").hidden = !owner && !hasPerm("lock");
+  $("annBtn").hidden = !owner && !hasPerm("ann");
+  ["myNameBtn", "anonBtn", "ghostBtn", "fxConfetti", "fxQuake", "fxAlert", "clearBtn"]
     .forEach(id => { $(id).hidden = !owner; });
-  $("usearch").hidden = !canMute;
-  $("ulist").hidden = !canMute;
+  $("usearch").hidden = !canManageMembers;
+  $("ulist").hidden = !canManageMembers;
   $("lockBtn").textContent = settings.locked ? "🔓 فتح الدردشة" : "🔒 قفل الدردشة";
   $("slowBtn").textContent = `🐢 التباطؤ: ${settings.slowMode ? settings.slowMode + "ث" : "إيقاف"}`;
   const myAnon = (usersMap[me.uid] || {}).anonName;
@@ -2210,8 +2233,9 @@ function updatePanelControls(owner, canMute) {
 
 function renderPanel() {
   if (panel.hidden) return;
-  const owner = isOwner(), canMute = owner || hasPerm("mute");
-  updatePanelControls(owner, canMute);
+  const owner = isOwner();
+  const canManageMembers = owner || hasPerm("mute") || hasPerm("moderate") || hasPerm("profile");
+  updatePanelControls(owner, canManageMembers);
   const queryText = $("usearch").value.trim().toLowerCase();
   const list = Object.entries(usersMap)
     .filter(([id, user]) => !queryText
@@ -2601,7 +2625,7 @@ $("profileFile").onchange = event => {
 $("ownerProfileFile").onchange = event => {
   const file = event.target.files[0]; event.target.value = "";
   const uid = ownerProfileTarget; ownerProfileTarget = null;
-  if (file && uid) void saveProfileImage(uid, file, () => isOwner() && !!usersMap[uid]);
+  if (file && uid) void saveProfileImage(uid, file, () => (isOwner() || hasPerm("profile")) && !!usersMap[uid]);
 };
 
 const CLOUDINARY_UPLOAD_URL = "https://api.cloudinary.com/v1_1/qqxkpmx6/auto/upload";
@@ -2991,18 +3015,19 @@ function openPerms(id) {
   permUid = id;
   const p = (usersMap[id] || {}).perms || {};
   $("permTitle").textContent = "صلاحيات " + ((usersMap[id] || {}).name || "الأدمن");
-  $("pDel").checked = !!p.del;
+  $("pDel").checked = !!p.del || !!p.media;
   $("pPin").checked = !!p.pin;
   $("pLock").checked = !!p.lock;
   $("pAnn").checked = !!p.ann;
   $("pMute").checked = !!p.mute;
-  $("pName").checked = !!p.name;
-  $("pMedia").checked = !!p.media;
+  $("pModerate").checked = !!p.moderate;
+  $("pProfile").checked = !!p.profile;
+  $("bd").hidden = false;
   $("permModal").hidden = false;
 }
 $("permSave").onclick = () => {
   if (!isOwner() || !permUid || permUid === ownerUid || usersMap[permUid]?.role !== "admin") {
-    $("permModal").hidden = true; permUid = null;
+    $("permModal").hidden = true; $("bd").hidden = true; permUid = null;
     return;
   }
   flag(permUid, "perms", {
@@ -3011,11 +3036,11 @@ $("permSave").onclick = () => {
     lock: $("pLock").checked,
     ann: $("pAnn").checked,
     mute: $("pMute").checked,
-    name: $("pName").checked,
-    media: $("pMedia").checked
+    moderate: $("pModerate").checked,
+    profile: $("pProfile").checked
   });
-  $("permModal").hidden = true; permUid = null;
+  $("permModal").hidden = true; $("bd").hidden = true; permUid = null;
 };
-$("permX").onclick = () => { $("permModal").hidden = true; permUid = null; };
+$("permX").onclick = () => { $("permModal").hidden = true; $("bd").hidden = true; permUid = null; };
   </script>
 </html>
