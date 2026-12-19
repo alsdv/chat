@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#202c33">
 <title>دردشة المجموعة</title>
 <link rel="manifest" href="manifest.json">
@@ -16,14 +16,28 @@ try {
   console.warn("Could not read the cached user session", error);
 }
 </script>
+<script>
+(() => {
+  const root = document.documentElement;
+  const syncViewport = () => {
+    const viewport = window.visualViewport;
+    root.style.setProperty("--app-height", `${viewport?.height || window.innerHeight}px`);
+    root.style.setProperty("--app-top", `${viewport?.offsetTop || 0}px`);
+  };
+  syncViewport();
+  window.addEventListener("resize", syncViewport, { passive: true });
+  window.visualViewport?.addEventListener("resize", syncViewport, { passive: true });
+  window.visualViewport?.addEventListener("scroll", syncViewport, { passive: true });
+})();
+</script>
 <script src="https://js.pusher.com/beams/2.1.0/push-notifications-cdn.js" integrity="sha384-FQTDI021oSQViqRccj68+K/7qpj140DC1PB4GVFDs/MjNPD1GXXex8LfGlr23K5r" crossorigin="anonymous" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0b141a;--panel:#202c33;--field:#2a3942;--me:#005c4b;--text:#e9edef;--muted:#8696a0;--accent:#00a884;--danger:#f15c6d}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%}
-body{font-family:Tajawal,"Segoe UI",Tahoma,system-ui,sans-serif;background:#060b0e;color:var(--text);-webkit-font-smoothing:antialiased}
+html,body{height:100%;max-width:100vw;overflow-x:hidden}
+body{overflow:hidden;font-family:Tajawal,"Segoe UI",Tahoma,system-ui,sans-serif;background:#060b0e;color:var(--text);-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
 html.cached-session #login{display:none!important}
 html.cached-session #app{display:flex!important}
@@ -44,16 +58,17 @@ button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
 #err{color:var(--danger);font-size:.9rem;margin-top:16px;line-height:1.7}
 
 /* Chat shell */
-#app{height:100dvh;display:flex;flex-direction:column;max-width:960px;margin:0 auto;background:var(--bg)}
-@media(min-width:900px){#app{height:calc(100dvh - 32px);margin-block:16px;border-radius:14px;overflow:hidden;box-shadow:0 10px 50px #000a}}
-header{display:flex;align-items:center;gap:12px;background:var(--panel);padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
+#app{position:fixed;inset:var(--app-top,0px) 0 auto;width:100%;height:var(--app-height,100dvh);max-width:960px;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;margin:0 auto;background:var(--bg)}
+@media(min-width:900px){#app{inset:16px auto;left:50%;transform:translateX(-50%);width:min(960px,calc(100vw - 32px));height:calc(100dvh - 32px);margin:0;border-radius:14px;box-shadow:0 10px 50px #000a}}
+header{display:flex;align-items:center;gap:12px;min-width:0;max-width:100vw;flex:none;background:var(--panel);padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
 .gicon{width:40px;height:40px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:none}
 .gicon svg{width:22px;height:22px;fill:#fff}
 .ttl{font-weight:700;line-height:1.2}
 .sub{font-size:.78rem;color:var(--muted)}
-#sub{height:1.2em;line-height:1.2;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sub{height:1.2em;min-height:1.2em;line-height:1.2;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp{flex:1}
 #meName{font-size:.88rem;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#meName:disabled{opacity:.55;cursor:not-allowed}
 #notificationBtn{width:40px;height:40px;border-radius:50%;background:var(--field);display:grid;place-items:center;flex:none}
 #notificationBtn:hover{background:#34464f}
 #notificationBtn:disabled{background:var(--me);cursor:default}
@@ -62,19 +77,21 @@ header{display:flex;align-items:center;gap:12px;background:var(--panel);padding:
 @media(max-width:520px){#meName{max-width:86px;font-size:.76rem}#sub{max-width:58vw}}
 
 /* Messages */
-#msgs{flex:1;overflow-y:auto;padding:16px 12px;display:flex;flex-direction:column;gap:8px;background:radial-gradient(circle at 20% 10%,#10222b,transparent 45%),var(--bg);scrollbar-width:thin;scrollbar-color:#374248 transparent}
-.row{display:flex;align-items:flex-start;gap:8px;max-width:85%}
+#msgs{flex:1;min-width:0;min-height:0;width:100%;max-width:100vw;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:16px 12px;display:flex;flex-direction:column;gap:8px;background:radial-gradient(circle at 20% 10%,#10222b,transparent 45%),var(--bg);scrollbar-width:thin;scrollbar-color:#374248 transparent}
+.row{display:flex;align-items:flex-start;gap:8px;width:fit-content;min-width:0;max-width:82%}
 .row.me{align-self:flex-start}                       /* right side in RTL */
 .row.other{align-self:flex-end;flex-direction:row-reverse} /* left side in RTL */
 .av{width:34px;height:34px;border-radius:50%;flex:none;overflow:hidden;background:var(--field);display:grid;place-items:center;font-weight:700;font-size:.9rem}
 .av img{width:100%;height:100%;object-fit:cover}
-.bub{padding:6px 10px 5px;border-radius:12px;background:var(--panel);min-width:84px;overflow-wrap:anywhere;box-shadow:0 1px 1px #0005}
+.bub{flex:1;min-width:0;max-width:calc(100% - 42px);padding:6px 10px 5px;border-radius:12px;background:var(--panel);word-wrap:break-word;overflow-wrap:anywhere;box-shadow:0 1px 1px #0005}
 .me .bub{background:var(--me);border-top-right-radius:2px}
 .other .bub{border-top-left-radius:2px}
-.nm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.8rem;font-weight:700;margin-bottom:2px}
-.tx{white-space:pre-wrap;line-height:1.55;font-size:.97rem}
-.tm{font-size:.68rem;color:var(--muted);text-align:left;margin-top:2px}
-.sys{align-self:center;background:#182229;color:#ffd279;font-size:.82rem;padding:6px 14px;border-radius:8px;text-align:center}
+.nm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:.8rem;font-weight:700;margin-bottom:2px;overflow-wrap:anywhere}
+.tx{max-width:100%;white-space:pre-wrap;line-height:1.55;font-size:.97rem;overflow-wrap:anywhere}
+.tm{display:flex;align-items:center;gap:6px;direction:ltr;font-size:.68rem;color:var(--muted);text-align:left;margin-top:2px}
+.read-receipt{color:#8696a0;letter-spacing:-.25em;direction:ltr}
+.read-receipt.seen{color:#53bdeb}
+.sys{align-self:center;max-width:100%;background:#182229;color:#ffd279;font-size:.82rem;padding:6px 14px;border-radius:8px;text-align:center;overflow-wrap:anywhere}
 .history-loader{font-size:.76rem;padding:4px 10px}
 #swUpdateToast{position:fixed;z-index:100;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:10px 14px;border:1px solid var(--accent);border-radius:14px;background:var(--panel);color:var(--text);display:flex;align-items:center;gap:12px;box-shadow:0 8px 28px #000b}
 #swUpdateToast button{background:var(--accent);padding:7px 12px;border-radius:10px;white-space:nowrap}
@@ -108,8 +125,8 @@ header{display:flex;align-items:center;gap:12px;background:var(--panel);padding:
 .poll-option::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--poll-pct,0%);background:#00a88433;pointer-events:none}
 .poll-option span{position:relative}
 .poll-meta{font-size:.75rem;color:var(--muted);margin-top:7px}
-.video-message{display:block;width:min(360px,100%);max-height:320px;border-radius:10px;background:#000;margin:4px 0}
-.file-card{display:flex;align-items:center;gap:10px;min-width:min(280px,65vw);padding:10px;background:#0002;border-radius:10px;margin:4px 0}
+.video-message{display:block;width:min(360px,100%);max-width:100%;max-height:320px;border-radius:10px;background:#000;margin:4px 0}
+.file-card{display:flex;align-items:center;gap:10px;width:100%;min-width:0;max-width:100%;padding:10px;background:#0002;border-radius:10px;margin:4px 0}
 .file-icon{font-size:1.7rem}
 .file-info{flex:1;min-width:0}
 .file-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
@@ -127,11 +144,11 @@ header{display:flex;align-items:center;gap:12px;background:var(--panel);padding:
 #emo{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));max-height:200px;overflow-y:auto;background:var(--panel);border-top:1px solid #2f3b43;padding:6px 10px}
 #emo button{font-size:1.5rem;padding:6px;border-radius:8px}
 #emo button:hover{background:var(--field)}
-#form{display:flex;align-items:flex-end;gap:6px;background:var(--panel);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#form{display:flex;align-items:flex-end;gap:6px;min-width:0;max-width:100vw;flex:none;background:var(--panel);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .ib{width:40px;height:44px;display:grid;place-items:center;flex:none;color:var(--muted)}
 .ib:hover{color:var(--text)}
 .ib svg{width:24px;height:24px;fill:currentColor}
-textarea{flex:1;resize:none;max-height:120px;background:var(--field);color:var(--text);border:0;outline:0;border-radius:22px;padding:11px 16px;font:inherit;line-height:1.4}
+textarea{flex:1;min-width:0;max-width:100%;resize:none;max-height:120px;background:var(--field);color:var(--text);border:0;outline:0;border-radius:22px;padding:11px 16px;font:inherit;line-height:1.4;overflow-wrap:anywhere}
 textarea::placeholder{color:var(--muted)}
 #act{width:44px;height:44px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:none;transition:filter .15s}
 #act:hover{filter:brightness(1.1)}
@@ -158,11 +175,11 @@ textarea::placeholder{color:var(--muted)}
 .vt{font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .voice-speed{font-size:.72rem;color:var(--muted);padding:4px;border-radius:8px}
 .voice-speed:hover{background:#ffffff18;color:var(--text)}
-.quote{background:#0003;border-inline-start:3px solid var(--accent);border-radius:6px;padding:4px 8px;margin-bottom:4px;cursor:pointer}
-.quote-head{display:flex;align-items:center;gap:6px}
+.quote{max-width:100%;min-width:0;background:#0003;border-inline-start:3px solid var(--accent);border-radius:6px;padding:4px 8px;margin-bottom:4px;cursor:pointer;overflow-wrap:anywhere}
+.quote-head{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
 .quote-head .av{width:22px;height:22px;font-size:.68rem}
-.quote b{display:block;font-size:.78rem;color:#7fe0c8}
-.quote span{display:block;font-size:.82rem;color:var(--muted);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quote b{display:block;min-width:0;max-width:100%;font-size:.78rem;color:#7fe0c8;overflow-wrap:anywhere}
+.quote span{display:block;font-size:.82rem;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rx{display:flex;flex-wrap:wrap;gap:4px}
 .rx:not(:empty){margin-top:4px}
 .chip{background:#0004;border:1px solid transparent;border-radius:12px;padding:1px 8px;font-size:.85rem}
@@ -183,7 +200,7 @@ textarea::placeholder{color:var(--muted)}
 #profileBtn img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 #profileBtn::after{content:"📷";position:absolute;inset:auto -3px -3px auto;width:18px;height:18px;border:2px solid var(--panel);border-radius:50%;background:var(--accent);display:grid;place-items:center;font-size:10px;line-height:1}
 #lb{position:fixed;inset:0;z-index:30;background:#000d;display:grid;place-items:center;cursor:zoom-out}
-#lb img{max-width:95vw;max-height:90dvh;border-radius:6px}
+#lb img{max-width:min(95vw,960px);max-height:90dvh;border-radius:6px}
 .flash .bub{animation:fl 1.5s}
 @keyframes fl{30%{filter:brightness(1.7)}}
 /* Owner & admin system */
@@ -220,6 +237,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 @media(max-width:520px){.gicon{display:none}#logout,.obtn{padding:6px 10px;font-size:.76rem}}
 /* God Mode Styles */
 #annbar{background:linear-gradient(90deg,#3a2c00,#6e5300,#3a2c00);color:#ffe27a;padding:8px 14px;font-size:.88rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #ffd54a55}
+#annTxt{min-width:0;overflow-wrap:anywhere}
 #freezeScreen,#alertModal{position:fixed;inset:0;z-index:90;background:#060b0ef2;backdrop-filter:blur(8px);display:grid;place-items:center;padding:24px;text-align:center}
 .quake{animation:shake .4s cubic-bezier(.36,.07,.19,.97) both 4}
 @keyframes shake{10%,90%{transform:translate3d(-3px,0,0)}20%,80%{transform:translate3d(5px,0,0)}30%,50%,70%{transform:translate3d(-7px,0,0)}40%,60%{transform:translate3d(7px,0,0)}}
@@ -354,6 +372,8 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
       <label><input type="checkbox" id="pLock"> قفل وفتح الدردشة</label>
       <label><input type="checkbox" id="pAnn"> إرسال وحذف الإعلانات</label>
       <label><input type="checkbox" id="pMute"> كتم الأعضاء</label>
+      <label><input type="checkbox" id="pName"> تغيير الاسم الشخصي</label>
+      <label><input type="checkbox" id="pMedia"> حذف الصور والفيديوهات والملفات</label>
     </div>
     <div class="bdrow"><button id="permSave" type="button">حفظ الصلاحيات</button><button id="permX" type="button">إلغاء</button></div>
   </div>
@@ -627,6 +647,7 @@ let auth, db, storage, me = null, stopListening = null, ready = false;
 let authGeneration = 0;
 const rows = new Map();
 const voicePlayers = new WeakMap();
+let messageReadObserver = null, readReceiptRuleWarningShown = false;
 let unreadMessages = 0;
 let replyTo = null;
 let ownerUid = null, usersMap = {}, settings = {}, emails = {}, offMsgs = null, offEmails = null, offPresence = null;
@@ -1041,7 +1062,7 @@ function enter(user) {
     notice("تعذّر تحميل حالة الاتصال. تحقق من قواعد قاعدة البيانات.");
   });
   stopListening = watchAll();
-  inp.focus();
+  if (matchMedia("(pointer:fine)").matches) inp.focus();
 }
 
 function leave() {
@@ -1275,8 +1296,9 @@ function render(id, message, force, previousId, preservePosition = false) {
   const time = message.ts
     ? new Date(message.ts).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" })
     : "";
-  const reactions = el("div", "rx");
-  bubble.append(el("div", "tm", time), reactions);
+  const reactions = el("div", "rx"), receipt = el("span", "read-receipt", "✓✓"), timeRow = el("div", "tm");
+  timeRow.append(el("span", "message-time", time), receipt);
+  bubble.append(timeRow, reactions);
   row.append(avatar(message.name || "؟", message), bubble);
   const previous = previousId && rows.get(previousId);
   if (previous) previous.row.after(row);
@@ -1284,10 +1306,12 @@ function render(id, message, force, previousId, preservePosition = false) {
   else box.prepend(row);
   const last = !row.nextElementSibling;
   if (stick && last) box.scrollTop = box.scrollHeight;
-  rows.set(id, { row, rx: reactions, nm: name, m: message });
+  rows.set(id, { row, rx: reactions, nm: name, receipt, m: message });
   paintName(id);
   paintRx(id);
   paintPoll(id);
+  paintReadReceipt(id);
+  observeMessageRead(id, row);
   if (!force && !mine && !preservePosition && !wasAtBottom && last) unreadMessages++;
   updateScrollBottom();
   let touchStart = null, suppressClickUntil = 0;
@@ -1470,6 +1494,7 @@ async function post(extra, customSender = null) {
 const isOwner = () => !!me && ownerUid === me.uid;
 const isStaff = () => !!me && (isOwner() || (usersMap[me.uid] || {}).role === "admin");
 const hasPerm = p => isOwner() || ((usersMap[me?.uid] || {}).role === "admin" && !!(usersMap[me?.uid]?.perms || {})[p]);
+const canChangeOwnName = () => isOwner() || (usersMap[me?.uid] || {}).role !== "admin" || hasPerm("name");
 const fail = error => {
   console.error("Firebase operation failed", error);
   notice("تعذّر تنفيذ الإجراء. تأكد من نشر قواعد قاعدة البيانات الجديدة.", true);
@@ -1566,7 +1591,7 @@ function startMessages() {
   const c = onChildChanged(q, snap => {
     if (!current()) return;
     const r = rows.get(snap.key);
-    if (r) { r.m = snap.val(); paintRx(snap.key); paintName(snap.key); paintPoll(snap.key); }
+    if (r) { r.m = snap.val(); paintRx(snap.key); paintName(snap.key); paintPoll(snap.key); paintReadReceipt(snap.key); }
   }, reportError);
   const d = onChildRemoved(q, snap => {
     if (!current()) return;
@@ -1591,6 +1616,7 @@ function startMessages() {
 function removeRenderedMessage(id) {
   const row = rows.get(id);
   if (!row) return;
+  messageReadObserver?.unobserve(row.row);
   row.row.querySelectorAll(".vn").forEach(playerNode => {
     const audio = voicePlayers.get(playerNode);
     if (!audio) return;
@@ -1600,6 +1626,52 @@ function removeRenderedMessage(id) {
   row.row.remove(); rows.delete(id);
   if (!rows.size) box.append(empty);
   updateScrollBottom();
+}
+
+function recordMessageRead(id) {
+  const message = rows.get(id)?.m;
+  if (!me || document.visibilityState !== "visible" || !message || message.reads?.[me.uid]) return;
+  set(ref(db, `messages/${id}/reads/${me.uid}`), serverTimestamp()).catch(error => {
+    console.error("Could not save the message read receipt", error);
+    if (!readReceiptRuleWarningShown) {
+      readReceiptRuleWarningShown = true;
+      notice("تعذّر تحديث علامات القراءة. تحقق من قواعد قاعدة البيانات.", true);
+    }
+  });
+}
+
+function observeMessageRead(id, row) {
+  if (!me) return;
+  row.dataset.messageId = id;
+  if (!("IntersectionObserver" in window)) {
+    const bounds = box.getBoundingClientRect(), rect = row.getBoundingClientRect();
+    if (rect.bottom > bounds.top && rect.top < bounds.bottom) recordMessageRead(id);
+    return;
+  }
+  if (!messageReadObserver) {
+    const session = authGeneration;
+    messageReadObserver = new IntersectionObserver(entries => {
+      if (session !== authGeneration || !me || document.visibilityState !== "visible") return;
+      entries.forEach(entry => {
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.65) return;
+        const messageId = entry.target.dataset.messageId;
+        messageReadObserver.unobserve(entry.target);
+        recordMessageRead(messageId);
+      });
+    }, { root: box, threshold: 0.65 });
+  }
+  messageReadObserver.observe(row);
+}
+
+function paintReadReceipt(id) {
+  const record = rows.get(id);
+  if (!record) return;
+  const senderUid = record.m.uid?.startsWith("anon_") ? record.m.uid.slice(5) : record.m.uid;
+  const readers = Object.keys(record.m.reads || {}).filter(uid => uid !== senderUid && uid !== me?.uid).length;
+  const seen = readers >= 2;
+  record.receipt.classList.toggle("seen", seen);
+  record.receipt.title = seen ? `تمت مشاهدة الرسالة بواسطة ${readers} أعضاء` : "بانتظار قراءة الأعضاء";
+  record.receipt.setAttribute("aria-label", record.receipt.title);
 }
 
 async function loadOlderMessages() {
@@ -1630,7 +1702,7 @@ async function loadOlderMessages() {
     const changed = onChildChanged(pageRange, snap => {
       if (session !== authGeneration || !me) return;
       const row = rows.get(snap.key);
-      if (row) { row.m = snap.val(); paintRx(snap.key); paintName(snap.key); paintPoll(snap.key); }
+      if (row) { row.m = snap.val(); paintRx(snap.key); paintName(snap.key); paintPoll(snap.key); paintReadReceipt(snap.key); }
     }, error => {
       if (session === authGeneration && me) {
         console.error("Could not monitor an older message page", error);
@@ -1662,6 +1734,8 @@ async function loadOlderMessages() {
 
 function stopMessages() {
   if (offMsgs) { offMsgs(); offMsgs = null; }
+  messageReadObserver?.disconnect();
+  messageReadObserver = null;
   offMessagePages.forEach(off => off());
   offMessagePages = [];
   loadingOlderMessages = false;
@@ -1676,6 +1750,11 @@ box.addEventListener("scroll", () => {
   updateScrollBottom();
   if (box.scrollTop <= 50) void loadOlderMessages();
 }, { passive: true });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && messageReadObserver) {
+    rows.forEach(record => messageReadObserver.observe(record.row));
+  }
+});
 $("scrollBottom").onclick = () => {
   box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
   unreadMessages = 0;
@@ -1775,6 +1854,8 @@ function applyState() {
   $("sub").textContent = (locked ? "غرفة عامة · 🔒 مقفلة" : "غرفة عامة") + slowTxt;
   presenceBaseText = (locked ? "غرفة عامة · 🔒 مقفلة" : "غرفة عامة") + slowTxt;
   $("meName").textContent = my.customName || nameOf(me);
+  $("meName").disabled = !canChangeOwnName();
+  $("meName").title = canChangeOwnName() ? "اضغط لتغيير اسمك" : "لا تملك صلاحية تغيير الاسم الشخصي";
   $("profileBtn").replaceChildren(avatar(my.customName || nameOf(me), { ...my, photoURL: my.photoURL || me.photoURL }));
   renderPresenceStatus();
   paintPin();
@@ -1816,11 +1897,11 @@ function togglePin(id) {
 function canDeleteMessage(id) {
   const message = rows.get(id)?.m;
   if (!message || !me) return false;
-  if (["image", "video", "file"].includes(message.type) && (isOwner() || hasPerm("del"))) return true;
-  if (!ownerUid) return message.uid === me.uid;
+  const isMedia = ["image", "video", "file"].includes(message.type);
+  if (!ownerUid) return message.uid === me.uid || (isMedia ? hasPerm("media") : hasPerm("del"));
   const ownerMessage = message.uid === ownerUid || message.uid === `anon_${ownerUid}`;
   if (ownerMessage) return isOwner();
-  return isOwner() || hasPerm("del") || message.uid === me.uid;
+  return message.uid === me.uid || isOwner() || (isMedia ? hasPerm("media") : hasPerm("del"));
 }
 function delMsg(id) {
   if (!canDeleteMessage(id)) return;
@@ -1895,6 +1976,10 @@ $("myNameBtn").onclick = async () => {
 $("meName").title = "اضغط لتغيير اسمك";
 $("meName").style.cursor = "pointer";
 $("meName").onclick = async () => {
+  if (!canChangeOwnName()) {
+    notice("لا تملك صلاحية تغيير الاسم الشخصي.", true);
+    return;
+  }
   const cur = (usersMap[me.uid] || {}).customName || nameOf(me);
   const next = await requestText("تغيير الاسم", "اسمك الجديد (اتركه فارغاً لإرجاع اسم الحساب)", cur, { maxLength: 100 });
   if (next !== null) flag(me.uid, "customName", next.trim().slice(0, 100) || null);
@@ -2161,6 +2246,16 @@ inp.onkeydown = e => {
   }
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendText(); }
 };
+function scrollToLatestMessage() {
+  requestAnimationFrame(() => box.scrollTo({ top: box.scrollHeight, behavior: "smooth" }));
+}
+inp.addEventListener("focus", scrollToLatestMessage);
+let previousVisualHeight = window.visualViewport?.height || window.innerHeight;
+window.visualViewport?.addEventListener("resize", () => {
+  const currentHeight = window.visualViewport.height || window.innerHeight;
+  if (document.activeElement === inp && currentHeight < previousVisualHeight - 80) scrollToLatestMessage();
+  previousVisualHeight = currentHeight;
+}, { passive: true });
 
 async function sendText() {
   const txt = inp.value.trim();
@@ -2451,6 +2546,8 @@ function openPerms(id) {
   $("pLock").checked = !!p.lock;
   $("pAnn").checked = !!p.ann;
   $("pMute").checked = !!p.mute;
+  $("pName").checked = !!p.name;
+  $("pMedia").checked = !!p.media;
   $("permModal").hidden = false;
 }
 $("permSave").onclick = () => {
@@ -2463,7 +2560,9 @@ $("permSave").onclick = () => {
     pin: $("pPin").checked,
     lock: $("pLock").checked,
     ann: $("pAnn").checked,
-    mute: $("pMute").checked
+    mute: $("pMute").checked,
+    name: $("pName").checked,
+    media: $("pMedia").checked
   });
   $("permModal").hidden = true; permUid = null;
 };
