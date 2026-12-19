@@ -619,6 +619,19 @@ function notificationBody(message) {
 
 async function sendPushNotification(title, body) {
   if (!CLOUDFLARE_WORKER_URL) return;
+  const uid = me?.uid;
+  const userInterest = uid ? `user_${uid}` : null;
+  let beamsClient = null, removedRoomInterest = false;
+  if (uid && beamsClientPromise && "Notification" in window
+    && Notification.permission === "granted" && activeBeamsInterest === userInterest) {
+    try {
+      beamsClient = await beamsClientPromise;
+      if (me?.uid === uid && Notification.permission === "granted" && activeBeamsInterest === userInterest) {
+        await beamsClient.removeDeviceInterest("chat");
+        removedRoomInterest = true;
+      }
+    } catch {}
+  }
   try {
     await fetch(CLOUDFLARE_WORKER_URL, {
       method: "POST",
@@ -626,6 +639,14 @@ async function sendPushNotification(title, body) {
       body: JSON.stringify({ interests: ["chat"], title, body, deep_link: location.href })
     });
   } catch {}
+  if (removedRoomInterest) {
+    setTimeout(async () => {
+      if (me?.uid !== uid || !("Notification" in window)
+        || Notification.permission !== "granted" || activeBeamsInterest !== userInterest) return;
+      try { await beamsClient.addDeviceInterest("chat"); }
+      catch {}
+    }, 2500);
+  }
 }
 
 /* Owner identity: the verified Google account with this email becomes the Owner.
