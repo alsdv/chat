@@ -111,6 +111,19 @@ header{display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;flex:
 .modal-actions button{background:var(--field);padding:9px 14px;border-radius:10px}
 .modal-actions button.primary{background:var(--accent);color:#fff}
 .modal-actions button.danger{background:#69232d!important}
+#mediaPreviewModal{position:fixed;inset:0;z-index:130;display:grid;place-items:center;padding:16px;background:#000c}
+.media-preview-card{width:min(560px,100%);max-height:min(90dvh,760px);display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid #34464f;border-radius:18px;box-shadow:0 18px 60px #000b}
+.media-preview-head{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.media-preview-file{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+#mediaPreviewClose{width:38px;height:38px;flex:none;border-radius:50%;background:var(--field);font-size:1.1rem}
+#mediaPreviewContent{display:grid;place-items:center;min-height:160px;max-height:60dvh;overflow:hidden;background:#05090c}
+#mediaPreviewContent img,#mediaPreviewContent video{display:block;width:auto;max-width:100%;height:auto;max-height:60dvh;object-fit:contain}
+.media-caption-row{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#111b21}
+#mediaCaption{flex:1;min-width:0;height:44px;padding:0 16px;border:0;border-radius:22px;outline:0;background:#2a3942;color:#e9edef;font:inherit;font-size:16px}
+#mediaCaption:focus{box-shadow:0 0 0 1px rgba(0,168,132,.55)}
+#mediaCaption::placeholder{color:var(--muted)}
+#mediaPreviewSend{width:44px;height:44px;flex:none;border-radius:50%;background:#00a884;display:grid;place-items:center;color:#fff;font-size:1.35rem}
+.media-caption{margin-top:5px}
 #mentionMenu{position:fixed;z-index:18;width:min(280px,calc(100vw - 24px));max-height:220px;overflow:auto;background:var(--panel);border:1px solid #34464f;border-radius:12px;box-shadow:0 8px 26px #000b}
 .mention-option{width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;text-align:start}
 .mention-option:hover,.mention-option[aria-selected="true"]{background:var(--field)}
@@ -268,7 +281,9 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 .urow{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;padding:10px 12px;border-bottom:1px solid #1b2a33}
 .uinfo{min-width:0}
 .uinfo .sub{overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:right}
-.uact{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.uact{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.uact button.admin-permissions{position:relative;z-index:2;cursor:pointer;pointer-events:auto}
+.uact button .uact-label{pointer-events:none}
 .tag{font-size:.7rem;color:var(--muted)}
 .tag.bad{color:var(--danger)}
 #bd{position:fixed;inset:0;z-index:50;background:#000b;display:grid;place-items:center;padding:16px}
@@ -433,6 +448,19 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
       <div id="modalFields" class="modal-fields"></div>
       <div class="modal-actions"><button id="modalCancel" type="button">إلغاء</button><button id="modalSubmit" class="primary" type="submit">موافق</button></div>
     </form>
+  </section>
+</div>
+<div id="mediaPreviewModal" hidden>
+  <section class="media-preview-card" role="dialog" aria-modal="true" aria-labelledby="mediaPreviewTitle">
+    <div class="media-preview-head">
+      <span id="mediaPreviewTitle" class="media-preview-file"></span>
+      <button id="mediaPreviewClose" type="button" aria-label="إلغاء المعاينة">✕</button>
+    </div>
+    <div id="mediaPreviewContent"></div>
+    <div class="media-caption-row">
+      <input id="mediaCaption" type="text" maxlength="1000" placeholder="أضف شرحاً أو وصفاً..." aria-label="أضف شرحاً أو وصفاً">
+      <button id="mediaPreviewSend" type="button" aria-label="إرسال الوسائط">➤</button>
+    </div>
   </section>
 </div>
 <div id="bd" hidden>
@@ -1338,6 +1366,12 @@ function appendMessageDetails(id, row, bub, message, stick) {
     card.append(el("span", "file-icon", icon), info, download);
     bub.append(card);
   }
+  if (["image", "video", "file"].includes(message.type) && message.caption) {
+    const caption = el("div", "tx media-caption");
+    caption.dir = "auto";
+    appendRichText(caption, message.caption);
+    bub.append(caption);
+  }
   if (message.type === "poll") bub.append(createPollCard(id, message));
   if (message.type === "audio" && message.audio) bub.append(player(message.audio, message.dur || 0));
   if (message.text) {
@@ -2114,7 +2148,7 @@ function createOwnerActions(id, user) {
     ["👢 طرد فوري", () => kickUser(id)],
     [user.banned ? "رفع الحظر" : "🚫 حظر", () => toggleUserBan(id, user), user.banned ? "" : "danger"]
   ];
-  if (user.role === "admin") actions.splice(2, 0, ["⚙️ صلاحيات", () => openPerms(id)]);
+  if (user.role === "admin") actions.splice(2, 0, ["⚙️ صلاحيات الأدمن", () => openPerms(id), "admin-permissions"]);
   return actions;
 }
 
@@ -2126,9 +2160,10 @@ function createUserActions(id, user, owner) {
 function createActionBar(actions) {
   const bar = el("div", "uact");
   actions.forEach(([text, callback, className]) => {
-    const button = el("button", className || null, text);
+    const button = el("button", className || null);
     button.type = "button";
     button.onclick = callback;
+    button.append(el("span", "uact-label", text));
     bar.append(button);
   });
   return bar;
@@ -2572,6 +2607,63 @@ $("ownerProfileFile").onchange = event => {
 const CLOUDINARY_UPLOAD_URL = "https://api.cloudinary.com/v1_1/qqxkpmx6/auto/upload";
 const CLOUDINARY_UPLOAD_PRESET = "chat_preset";
 let attachmentUploading = false;
+let mediaPreviewFile = null, mediaPreviewObjectUrl = null;
+
+function closeMediaPreview() {
+  const content = $("mediaPreviewContent");
+  content.querySelector("video")?.pause();
+  content.replaceChildren();
+  if (mediaPreviewObjectUrl) URL.revokeObjectURL(mediaPreviewObjectUrl);
+  mediaPreviewObjectUrl = null;
+  mediaPreviewFile = null;
+  $("mediaCaption").value = "";
+  $("mediaPreviewModal").hidden = true;
+}
+
+function isAttachmentSizeAllowed(file) {
+  const isVideo = file.type.startsWith("video/");
+  const maxFileSize = isVideo ? 60 * 1024 * 1024 : 10 * 1024 * 1024;
+  if (file.size > maxFileSize) {
+    notice("الحد الأقصى المسموح: 60 ميجابايت للفيديو و10 ميجابايت للملفات والصور.", true);
+    return false;
+  }
+  return true;
+}
+
+function openMediaPreview(file) {
+  if (!canSendMessage()) return;
+  if (attachmentUploading) {
+    notice("يوجد ملف آخر قيد الرفع.", true);
+    return;
+  }
+  if (!isAttachmentSizeAllowed(file)) return;
+  closeMediaPreview();
+  mediaPreviewFile = file;
+  mediaPreviewObjectUrl = URL.createObjectURL(file);
+  $("mediaPreviewTitle").textContent = file.name;
+  const media = file.type.startsWith("video/") ? el("video") : el("img");
+  media.src = mediaPreviewObjectUrl;
+  if (media.tagName === "VIDEO") {
+    media.controls = true;
+    media.playsInline = true;
+    media.preload = "metadata";
+  } else {
+    media.alt = file.name || "معاينة الصورة";
+  }
+  $("mediaPreviewContent").replaceChildren(media);
+  $("mediaPreviewModal").hidden = false;
+}
+
+function sendPreviewedMedia() {
+  if (!mediaPreviewFile) return;
+  if (!me || !canSendMessage()) {
+    if (!me) notice("يجب تسجيل الدخول قبل إرسال الوسائط.", true);
+    return;
+  }
+  const file = mediaPreviewFile, caption = $("mediaCaption").value.trim();
+  closeMediaPreview();
+  void uploadAttachment(file, caption);
+}
 
 function setAttachmentProgress(text, progress) {
   const status = $("uploadStatus");
@@ -2722,18 +2814,14 @@ async function createCustomSticker(file) {
   }
 }
 
-async function uploadAttachment(file) {
+async function uploadAttachment(file, caption = "") {
   if (!me || !canSendMessage()) return;
   if (attachmentUploading) {
     notice("يوجد ملف آخر قيد الرفع.", true);
     return;
   }
   const isVideo = file.type.startsWith("video/");
-  const maxFileSize = isVideo ? 60 * 1024 * 1024 : 10 * 1024 * 1024;
-  if (file.size > maxFileSize) {
-    notice("الحد الأقصى المسموح: 60 ميجابايت للفيديو و10 ميجابايت للملفات والصور.", true);
-    return;
-  }
+  if (!isAttachmentSizeAllowed(file)) return;
   const uid = me.uid, generation = authGeneration;
   const button = $("att");
   attachmentUploading = true;
@@ -2757,7 +2845,8 @@ async function uploadAttachment(file) {
       type: isImage ? "image" : isVideo ? "video" : "file",
       url: uploaded.secure_url, fileName: file.name.slice(0, 255),
       fileSize: Number(uploaded.bytes) || payload.size,
-      mimeType: payload.type || file.type || "application/octet-stream"
+      mimeType: payload.type || file.type || "application/octet-stream",
+      ...(caption ? { caption: caption.slice(0, 1000) } : {})
     };
     const sent = await post(message);
     if (sent) notice("تم إرسال الملف.");
@@ -2774,8 +2863,18 @@ async function uploadAttachment(file) {
 
 $("file").onchange = event => {
   const file = event.target.files[0]; event.target.value = "";
-  if (file) void uploadAttachment(file);
+  if (!file) return;
+  if (file.type.startsWith("image/") || file.type.startsWith("video/")) openMediaPreview(file);
+  else void uploadAttachment(file);
 };
+$("mediaPreviewClose").onclick = closeMediaPreview;
+$("mediaPreviewSend").onclick = sendPreviewedMedia;
+$("mediaPreviewModal").addEventListener("click", event => {
+  if (event.target === $("mediaPreviewModal")) closeMediaPreview();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !$("mediaPreviewModal").hidden) closeMediaPreview();
+});
 lb.onclick = () => { lb.hidden = true; };
 
 /* Voice notes */
