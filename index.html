@@ -468,6 +468,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
       <button id="fxQuake" type="button">🫨 زلزال للكل</button>
       <button id="fxAlert" type="button">🚨 إنذار للكل</button>
       <button id="clearBtn" class="danger" type="button">🗑️ مسح الكل</button>
+      <button id="notifyUpdateBtn" type="button">🔔 إشعار تحديث للجميع</button>
     </div>
     <details id="privateRoomsAdmin" class="private-rooms-admin" hidden>
       <summary id="privateRoomsAdminSummary">🔒 إدارة الغرف الخاصة (0)</summary>
@@ -555,7 +556,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, push, query, orderByKey, limitToLast, endBefore, startAt, startAfter, endAt, get, onChildAdded, onChildChanged, onChildRemoved, onValue, set, update, remove, increment, serverTimestamp, onDisconnect } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, push, query, orderByKey, limitToLast, endBefore, startAt, startAfter, endAt, get, onChildAdded, onChildChanged, onChildRemoved, onValue, set, update, remove, increment, runTransaction, serverTimestamp, onDisconnect } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const PUSHER_BEAMS_INSTANCE_ID = "d0d84506-a493-4a44-8c5c-6adc6b1c3b9f";
 const CLOUDFLARE_WORKER_URL = "https://chat-alerts.ysshyshsyshssbisthbsbsh.workers.dev";
@@ -569,6 +570,7 @@ const pusherSdkReady = new Promise(resolve => {
   else window.addEventListener("load", resolve, { once: true });
 });
 let serviceWorkerRegistrationPromise = null, swUpdateAvailable = false;
+let pendingCacheUpdateNotification = false, cacheUpdateNotificationInFlight = false;
 let hadServiceWorkerController = "serviceWorker" in navigator && !!navigator.serviceWorker.controller;
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -577,6 +579,7 @@ if ("serviceWorker" in navigator) {
       return;
     }
     showServiceWorkerUpdate();
+    void announceCacheUpdateOnce();
   });
 }
 function showServiceWorkerUpdate() {
@@ -586,17 +589,21 @@ function showServiceWorkerUpdate() {
 }
 
 function monitorServiceWorkerRegistration(registration) {
+  const updateAvailable = () => {
+    showServiceWorkerUpdate();
+    void announceCacheUpdateOnce();
+  };
   const watchInstallingWorker = (worker, isUpdate) => {
     if (!worker || !isUpdate) return;
     const checkState = () => {
       if (worker.state === "installed" && navigator.serviceWorker.controller) {
-        showServiceWorkerUpdate();
+        updateAvailable();
       }
     };
     worker.addEventListener("statechange", checkState);
     checkState();
   };
-  if (registration.waiting && navigator.serviceWorker.controller) showServiceWorkerUpdate();
+  if (registration.waiting && navigator.serviceWorker.controller) updateAvailable();
   registration.addEventListener("updatefound", () => {
     watchInstallingWorker(registration.installing, !!registration.active);
   });
@@ -631,9 +638,82 @@ function getAppServiceWorkerRegistration() {
 }
 
 function checkForServiceWorkerUpdate() {
+  if (pendingCacheUpdateNotification) void announceCacheUpdateOnce();
   void getAppServiceWorkerRegistration()
     .then(registration => registration.update())
     .catch(error => console.warn("Could not request a service worker update", error));
+}
+
+async function readAppCacheVersion() {
+  const response = await fetch(new URL("./sw.js", import.meta.url), { cache: "no-store" });
+  if (!response.ok) throw new Error(`Could not read the app cache version: ${response.status}`);
+  const source = await response.text();
+  const match = source.match(/APP_CACHE_NAME\s*=\s*["'](chat-cache-v\d+)["']/);
+  if (!match) throw new Error("Could not find APP_CACHE_NAME in sw.js");
+  return match[1];
+}
+
+async function postUpdateNotification(version) {
+  if (!CLOUDFLARE_WORKER_URL) throw new Error("Cloudflare notification worker is not configured");
+  try {
+    await retainChatInterestForUpdate();
+  } catch (error) {
+    console.warn("Could not retain the sender's chat notification interest", error);
+  }
+  const response = await fetch(CLOUDFLARE_WORKER_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      interests: ["chat"],
+      title: "🔔 تحديث جديد للتطبيق",
+      body: `يتوفر تحديث جديد (${version}). افتح التطبيق واضغط «تحديث الآن».`,
+      deep_link: location.href
+    })
+  });
+  if (!response.ok) throw new Error(`Update notification request failed: ${response.status}`);
+}
+
+async function announceCacheUpdateOnce() {
+  if (!db || !me) {
+    pendingCacheUpdateNotification = true;
+    return;
+  }
+  if (cacheUpdateNotificationInFlight) {
+    pendingCacheUpdateNotification = true;
+    return;
+  }
+  cacheUpdateNotificationInFlight = true;
+  pendingCacheUpdateNotification = false;
+  let notificationClaimed = false;
+  try {
+    const version = await readAppCacheVersion();
+    const result = await runTransaction(ref(db, "settings/lastNotifiedCache"), current =>
+      current === version ? undefined : version, { applyLocally: false });
+    if (!result.committed) return;
+    notificationClaimed = true;
+    await postUpdateNotification(version);
+  } catch (error) {
+    console.error("Could not broadcast the automatic app update notification", error);
+    if (!notificationClaimed) pendingCacheUpdateNotification = true;
+  } finally {
+    cacheUpdateNotificationInFlight = false;
+  }
+}
+
+async function sendManualUpdateNotification() {
+  if (!isOwner()) return;
+  const button = $("notifyUpdateBtn");
+  button.disabled = true;
+  try {
+    const version = await readAppCacheVersion();
+    await postUpdateNotification(version);
+    notice("تم إرسال إشعار التحديث للجميع.");
+  } catch (error) {
+    console.error("Could not send the manual app update notification", error);
+    notice("تعذّر إرسال إشعار التحديث للجميع.", true);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function isPageForeground() {
@@ -654,6 +734,16 @@ async function reconcileRoomInterest(client) {
     if (!roomInterestSubscriptions.has(interest)) await client.addDeviceInterest(interest);
   }
   roomInterestSubscriptions = desired;
+}
+
+async function retainChatInterestForUpdate() {
+  const uid = me?.uid;
+  if (!uid || !("Notification" in window) || Notification.permission !== "granted"
+    || !beamsClientPromise || activeBeamsInterest !== `user_${uid}`) return;
+  const client = await beamsClientPromise;
+  if (me?.uid !== uid || activeBeamsInterest !== `user_${uid}` || roomInterestSubscriptions.has("chat")) return;
+  await client.addDeviceInterest("chat");
+  roomInterestSubscriptions.add("chat");
 }
 
 function getBeamsClient() {
@@ -878,7 +968,7 @@ if ("serviceWorker" in navigator) {
   });
   setInterval(() => {
     if (document.visibilityState === "visible") checkForServiceWorkerUpdate();
-  }, 10 * 60 * 1000);
+  }, 60 * 1000);
 }
 
 if (!configured) {
@@ -1502,6 +1592,7 @@ function enter(user) {
   unreadRoomIds.clear();
   clearTimeout(typingTimer); typingTimer = null;
   me = user; ready = false; lastSentAt = 0;
+  if (pendingCacheUpdateNotification) void announceCacheUpdateOnce();
   presenceSessionId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
   document.documentElement.classList.remove("cached-session");
   $("login").hidden = true; $("app").hidden = false;
@@ -2642,6 +2733,7 @@ $("annX").onclick = () => { if (hasPerm("ann")) remove(roomSettingRef("announcem
 /* ---------- God Mode Owner Panel ---------- */
 let bdUid = null, ownerProfileTarget = null;
 $("ownerBtn").onclick = () => { panel.hidden = false; renderPanel(); };
+$("notifyUpdateBtn").onclick = () => { void sendManualUpdateNotification(); };
 $("createPrivateRoom").onclick = () => { void createPrivateRoom(); };
 $("pClose").onclick = () => { panel.hidden = true; };
 panel.onclick = e => { if (e.target === panel) panel.hidden = true; };
@@ -3056,7 +3148,7 @@ function updatePanelControls(owner, canManageMembers) {
   $("lockBtn").hidden = !owner && !hasPerm("lock");
   $("slowBtn").hidden = !owner && !hasPerm("lock");
   $("annBtn").hidden = !owner && !hasPerm("ann");
-  ["myNameBtn", "anonBtn", "ghostBtn", "fxConfetti", "fxQuake", "fxAlert", "clearBtn"]
+  ["myNameBtn", "anonBtn", "ghostBtn", "fxConfetti", "fxQuake", "fxAlert", "clearBtn", "notifyUpdateBtn"]
     .forEach(id => { $(id).hidden = !owner; });
   $("ownerMembersAdmin").hidden = !canManageMembers;
   if (!canManageMembers) $("ownerMembersAdmin").open = false;
