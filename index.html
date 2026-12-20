@@ -348,6 +348,7 @@ button.danger{background:#4a1d24!important;color:#ffb3bc}
     <input id="profileFile" type="file" accept="image/*" hidden>
     <input id="ownerProfileFile" type="file" accept="image/*" hidden>
     <button id="notificationBtn" type="button" aria-label="تفعيل الإشعارات" title="تفعيل الإشعارات" hidden>🔔</button>
+    <button id="profileModalBtn" class="obtn" type="button" style="background:var(--field)">👤 الملف الشخصي</button>
     <button id="ownerBtn" class="obtn" type="button" hidden>👑 لوحة الأونر</button>
     <button id="logout" type="button">تسجيل الخروج</button>
   </header>
@@ -1159,6 +1160,40 @@ function signOutSafely() {
  });
 }
 $("logout").onclick = signOutSafely;
+$("profileModalBtn").onclick = async () => {
+  if (!me) return;
+  const currentProfile = usersMap[me.uid] || {};
+  const currentName = currentProfile.customName || me.displayName || me.name || "";
+  const fields = [
+    { name: "name", label: "الاسم الشخصي", value: currentName, required: true, maxLength: 50 },
+    { name: "avatar", label: "رابط الصورة الشخصية (أو اتركها فارغة)", value: currentProfile.customAvatar || me.photoURL || "", maxLength: 500 }
+  ];
+  const result = await openModal({
+    title: "👤 الملف الشخصي وإعدادات الحساب",
+    message: "يمكنك تحديث اسمك الشخصي أو صورتك الشخصية هنا.",
+    fields,
+    submitText: "حفظ التغييرات"
+  });
+  if (!result) return;
+  const newName = result.name.trim();
+  const newAvatar = result.avatar.trim();
+  try {
+    const updates = {};
+    if (newName) updates[`users/${me.uid}/customName`] = newName;
+    if (newAvatar) {
+      updates[`users/${me.uid}/customAvatar`] = newAvatar;
+      updates[`users/${me.uid}/photoURL`] = newAvatar;
+      updates[`users/${me.uid}/photo`] = newAvatar;
+    }
+    if (Object.keys(updates).length) {
+      await update(ref(db), updates);
+      notice("تم تحديث الملف الشخصي بنجاح.");
+    }
+  } catch (error) {
+    console.error("Could not update profile", error);
+    notice("تعذّر تحديث الملف الشخصي.", true);
+  }
+};
 
 function updateNotificationButton() {
   const supported = "Notification" in window;
