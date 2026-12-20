@@ -1,5 +1,5 @@
 (() => {
-const APP_CACHE_NAME = "chat-cache-v21";
+const APP_CACHE_NAME = "chat-cache-v22";
 const APP_SHELL_URL = new URL("./index.html", self.registration.scope).href;
 const APP_SCOPE_PATH = new URL(self.registration.scope).pathname;
 const APP_SHELL_PATH = new URL(APP_SHELL_URL).pathname;
@@ -65,6 +65,8 @@ self.addEventListener("push", event => {
         return;
       }
     }
-  } catch {}
+  } catch (error) {
+      console.error("Push notification error", error);
+    }
 });
 })();

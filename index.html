@@ -729,7 +729,9 @@ async function sendPushNotification(title, body) {
         senderId: me.uid
       })
     });
-  } catch {}
+  } catch (error) {
+      console.error("Could not send push notification", error);
+    }
 }
 
 /* Owner identity: the verified Google account with this email becomes the Owner.
@@ -1407,7 +1409,7 @@ function appendRichText(parent, text) {
       const cleanUrl = token.replace(/[),.!?،؛]+$/u, "");
       const trailing = token.slice(cleanUrl.length);
       let parsed;
-      try { parsed = new URL(cleanUrl); } catch { parsed = null; }
+      try { parsed = new URL(cleanUrl); } catch (error) { parsed = null; console.warn("Invalid URL in mention pattern", error); }
       if (!parsed || !["http:", "https:"].includes(parsed.protocol)) {
         parent.append(document.createTextNode(token));
       } else {
@@ -2476,7 +2478,8 @@ const isCloudinaryStickerUrl = value => {
   try {
     const url = new URL(value);
     return url.protocol === "https:" && url.hostname === "res.cloudinary.com" && url.pathname.startsWith("/qqxkpmx6/");
-  } catch {
+  } catch (error) {
+    console.error("Could not parse sticker URL", error);
     return false;
   }
 };
