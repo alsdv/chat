@@ -727,10 +727,6 @@ async function reconcileRoomInterest(client) {
   const isForeground = isPageForeground();
   const desired = new Set();
   if ((!isForeground || activeRoom !== "general") && !mutedRoomInterests.has("chat")) desired.add("chat");
-  for (const roomId of accessiblePrivateRoomIds) {
-    const interest = privateRoomInterest(roomId);
-    if ((!isForeground || activeRoom !== roomId) && !mutedRoomInterests.has(interest)) desired.add(interest);
-  }
   for (const interest of roomInterestSubscriptions) {
     if (!desired.has(interest)) await client.removeDeviceInterest(interest);
   }
@@ -804,7 +800,6 @@ function getBeamsClient() {
         serviceWorkerRegistration
       });
       await client.start();
-      await client.addDeviceInterest("debug-chat");
       await reconcileRoomInterest(client);
       return client;
     })();
