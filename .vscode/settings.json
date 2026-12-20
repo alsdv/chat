@@ -1,0 +1,7 @@
+{
+  "sonarqube.showAllIssues": false,
+  "sonarqube.disableTelemetry": true,
+  "files.associations": {
+    "index.html": "html"
+  }
+}
