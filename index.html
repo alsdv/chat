@@ -749,10 +749,8 @@ async function temporarilyMuteRoomInterest(interest) {
   const operation = beamsSubscriptionQueue.then(async () => {
     if (session !== authGeneration || me?.uid !== uid || activeBeamsInterest !== `user_${uid}`) return null;
     const client = await beamsClientPromise;
-    if (roomInterestSubscriptions.has(interest)) {
-      await client.removeDeviceInterest(interest);
-      roomInterestSubscriptions.delete(interest);
-    }
+    await client.removeDeviceInterest(interest);
+    roomInterestSubscriptions.delete(interest);
     return { client, uid, session };
   });
   beamsSubscriptionQueue = operation.catch(error => {
@@ -770,7 +768,8 @@ function restoreRoomInterestAfterDelay(interest, muteState) {
     roomInterestRestoreTimers.delete(interest);
     mutedRoomInterests.delete(interest);
     if (muteState.session !== authGeneration || me?.uid !== muteState.uid
-      || activeBeamsInterest !== `user_${muteState.uid}`) return;
+      || activeBeamsInterest !== `user_${muteState.uid}`
+      || document.visibilityState !== "hidden") return;
 
     const operation = beamsSubscriptionQueue.then(async () => {
       if (muteState.session !== authGeneration || me?.uid !== muteState.uid
@@ -781,7 +780,7 @@ function restoreRoomInterestAfterDelay(interest, muteState) {
     beamsSubscriptionQueue = operation.catch(error => {
       console.error(`Could not restore Pusher Beams interest ${interest}`, error);
     });
-  }, 2500);
+  }, 4000);
   roomInterestRestoreTimers.set(interest, timer);
 }
 
@@ -913,19 +912,54 @@ function notificationBody(message) {
   return message.text || "رسالة جديدة";
 }
 
-async function sendPushNotification(title, body, room = activeRoom) {
+async function sendPushNotification(title, body, room = activeRoom, senderId = me?.uid) {
   if (!CLOUDFLARE_WORKER_URL) return;
-  const interest = room === "general" ? "chat" : privateRoomInterest(room);
+  if (room !== "general") {
+    const uid = me?.uid, session = authGeneration;
+    if (!uid || !canEnterPrivateRoom(room)) return;
+    try {
+      const membersSnapshot = await get(ref(db, `privateRooms/${room}/members`));
+      if (session !== authGeneration || me?.uid !== uid || !canEnterPrivateRoom(room)) return;
+      const members = membersSnapshot.val() || {};
+      if (!isOwner() && members[uid] !== true) return;
+      const senderUid = senderId?.startsWith("anon_") ? senderId.slice(5) : senderId;
+      const recipientUids = new Set(Object.entries(members)
+        .filter(([, isMember]) => isMember === true)
+        .map(([memberUid]) => memberUid));
+      if (ownerUid) recipientUids.add(ownerUid);
+      const interests = [...recipientUids]
+        .filter(memberUid => memberUid !== senderUid && memberUid !== uid)
+        .map(memberUid => `user_${memberUid}`);
+      for (let index = 0; index < interests.length; index += 100) {
+        if (session !== authGeneration || me?.uid !== uid || !canEnterPrivateRoom(room)) return;
+        const response = await fetch(CLOUDFLARE_WORKER_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            interests: interests.slice(index, index + 100),
+            title,
+            body,
+            deep_link: location.href
+          })
+        });
+        if (!response.ok) throw new Error(`Notification worker returned ${response.status}`);
+      }
+    } catch (error) {
+      console.error(`Could not send push notification for ${room}`, error);
+    }
+    return;
+  }
+  const targetInterest = "chat";
   let muteState = null;
   try {
-    muteState = await temporarilyMuteRoomInterest(interest);
+    muteState = await temporarilyMuteRoomInterest(targetInterest);
     const request = fetch(CLOUDFLARE_WORKER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ interests: [interest], title, body, deep_link: location.href })
+      body: JSON.stringify({ interests: [targetInterest], title, body, deep_link: location.href })
     });
     if (muteState) {
-      restoreRoomInterestAfterDelay(interest, muteState);
+      restoreRoomInterestAfterDelay(targetInterest, muteState);
       muteState = null;
     }
     const response = await request;
@@ -933,7 +967,7 @@ async function sendPushNotification(title, body, room = activeRoom) {
   } catch (error) {
     console.error(`Could not send push notification for ${room}`, error);
   } finally {
-    if (muteState) restoreRoomInterestAfterDelay(interest, muteState);
+    if (muteState) restoreRoomInterestAfterDelay(targetInterest, muteState);
   }
 }
 
@@ -2137,7 +2171,7 @@ async function post(extra, customSender = null) {
     return false;
   }
   const body = notificationBody(message);
-  if (body) void sendPushNotification(message.name || "مستخدم", body, room);
+  if (body) void sendPushNotification(message.name || "مستخدم", body, room, message.uid);
   return true;
 }
 /* ---------- Owner & admin system ---------- */
