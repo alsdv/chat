@@ -1,5 +1,5 @@
 (() => {
-const APP_CACHE_NAME = "chat-cache-v19";
+const APP_CACHE_NAME = "chat-cache-v20";
 const APP_SHELL_URL = new URL("./index.html", self.registration.scope).href;
 const APP_SCOPE_PATH = new URL(self.registration.scope).pathname;
 const APP_SHELL_PATH = new URL(APP_SHELL_URL).pathname;
@@ -53,5 +53,18 @@ self.addEventListener("fetch", event => {
       throw error;
     }
   })());
+});
+self.addEventListener("push", event => {
+  try {
+    const data = event.data ? event.data.json() : {};
+    const rawSession = localStorage?.getItem("cached_user_session");
+    if (rawSession && data.senderId) {
+      const session = JSON.parse(rawSession);
+      if (session && session.uid === data.senderId) {
+        event.waitUntil(Promise.resolve());
+        return;
+      }
+    }
+  } catch {}
 });
 })();

@@ -716,12 +716,18 @@ function notificationBody(message) {
 }
 
 async function sendPushNotification(title, body) {
-  if (!CLOUDFLARE_WORKER_URL) return;
+  if (!CLOUDFLARE_WORKER_URL || !me) return;
   try {
     await fetch(CLOUDFLARE_WORKER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ interests: ["chat"], title, body, deep_link: location.href })
+      body: JSON.stringify({
+        interests: ["chat"],
+        title,
+        body,
+        deep_link: location.href,
+        senderId: me.uid
+      })
     });
   } catch {}
 }
