@@ -66,7 +66,7 @@ header{display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;flex:
 #roomMeta{position:relative;flex:0 1 auto;min-width:0;max-width:min(360px,42vw)}
 .ttl{display:flex;align-items:center;gap:6px;min-width:0;font-weight:700;line-height:1.2}
 #roomTitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#roomsToggle{flex:none;padding:3px 7px;border:1px solid #ffffff14;border-radius:10px;background:#202c33;color:var(--text);font-size:.72rem;line-height:1.2;white-space:nowrap}
+#roomsToggle{flex:none;padding:5px 10px;border:1px solid #00a88466;border-radius:12px;background:#00a884;color:#fff;font-size:.78rem;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:0 2px 8px #00a88433}
 #roomsToggle:hover,#roomsToggle[aria-expanded="true"]{background:#34464f}
 #roomsMenu{position:absolute;z-index:46;top:calc(100% + 10px);right:0;width:min(280px,calc(100vw - 24px));max-height:min(50vh,360px);overflow-y:auto;padding:7px;border:1px solid #34464f;border-radius:14px;background:var(--panel);box-shadow:0 10px 32px #000b}
 #roomsMenu[hidden]{display:none}
@@ -910,12 +910,11 @@ let unreadMessages = 0;
 let replyTo = null;
 let ownerUid = null, usersMap = {}, settings = {}, emails = {}, offMsgs = null, offEmails = null, offPresence = null;
 let presenceMap = {}, typingTimer = null, presenceBaseText = "غرفة عامة", presenceSessionId = null, presenceHeartbeatTimer = null, presenceExpiryTimer = null, restoringDraft = false;
-let activeRoom = "general", roomGeneration = 0, autoSelectPrivateRoom = false;
+let activeRoom = "general", roomGeneration = 0;
 let privateRoomDirectory = {}, privateRoomMemberships = {}, privateRoomMembershipIndex = {}, accessiblePrivateRoomIds = [];
-let privateRoomDirectoryReady = false, privateRoomMembershipsReady = false;
 let managedPrivateRoomId = null, managedPrivateRoomMembers = {};
 let offRoomSettings = null, offPrivateRoomDirectory = null, offPrivateRoomMemberships = null, offManagedRoomMembers = null;
-const offPrivateRoomMetadata = new Map(), privateRoomMetadataReadyIds = new Set();
+const offPrivateRoomMetadata = new Map();
 let legacyVipName = "", legacyVipMember = false, legacyVipMigrationGeneration = -1;
 let offLegacyVipMembership = null, offLegacyVipName = null;
 let roomNotificationGeneration = 0;
@@ -1583,11 +1582,11 @@ function enter(user) {
     if (playing) { playing.pause(); playing.currentTime = 0; playing = null; }
   }
   roomGeneration++;
-  activeRoom = "general"; autoSelectPrivateRoom = true; settings = {};
+  activeRoom = "general"; settings = {};
   privateRoomDirectory = {}; privateRoomMemberships = {}; privateRoomMembershipIndex = {};
-  accessiblePrivateRoomIds = []; privateRoomDirectoryReady = false; privateRoomMembershipsReady = false;
+  accessiblePrivateRoomIds = [];
   for (const stop of offPrivateRoomMetadata.values()) stop();
-  offPrivateRoomMetadata.clear(); privateRoomMetadataReadyIds.clear();
+  offPrivateRoomMetadata.clear();
   managedPrivateRoomId = null; managedPrivateRoomMembers = {}; legacyVipName = ""; legacyVipMember = false;
   unreadRoomIds.clear();
   clearTimeout(typingTimer); typingTimer = null;
@@ -1632,11 +1631,11 @@ function leave() {
   if (stopListening) stopListening();
   stopListening = null; authGeneration++; me = null; lastSentAt = 0;
   roomGeneration++;
-  activeRoom = "general"; autoSelectPrivateRoom = false; settings = {};
+  activeRoom = "general"; settings = {};
   privateRoomDirectory = {}; privateRoomMemberships = {}; privateRoomMembershipIndex = {};
-  accessiblePrivateRoomIds = []; privateRoomDirectoryReady = false; privateRoomMembershipsReady = false;
+  accessiblePrivateRoomIds = [];
   for (const stop of offPrivateRoomMetadata.values()) stop();
-  offPrivateRoomMetadata.clear(); privateRoomMetadataReadyIds.clear();
+  offPrivateRoomMetadata.clear();
   managedPrivateRoomId = null; managedPrivateRoomMembers = {}; legacyVipName = ""; legacyVipMember = false;
   unreadRoomIds.clear();
   presenceSessionId = null;
@@ -2138,7 +2137,6 @@ function syncMemberPrivateRoomMetadata(session) {
     if (desired.has(id)) continue;
     stop();
     offPrivateRoomMetadata.delete(id);
-    privateRoomMetadataReadyIds.delete(id);
     const updated = { ...privateRoomDirectory };
     delete updated[id];
     privateRoomDirectory = updated;
@@ -2155,10 +2153,6 @@ function syncMemberPrivateRoomMetadata(session) {
         delete updated[id];
       }
       privateRoomDirectory = updated;
-      privateRoomMetadataReadyIds.add(id);
-      privateRoomDirectoryReady = Object.keys(privateRoomMemberships)
-        .filter(roomId => privateRoomMemberships[roomId] === true)
-        .every(roomId => privateRoomMetadataReadyIds.has(roomId));
       updateAccessiblePrivateRooms();
     }, error => {
       if (session !== authGeneration || !me || privateRoomMemberships[id] !== true) return;
@@ -2167,7 +2161,6 @@ function syncMemberPrivateRoomMetadata(session) {
     });
     offPrivateRoomMetadata.set(id, stop);
   }
-  privateRoomDirectoryReady = roomIds.every(id => privateRoomMetadataReadyIds.has(id));
 }
 
 function updateAccessiblePrivateRooms() {
@@ -2181,10 +2174,6 @@ function updateAccessiblePrivateRooms() {
   }
   for (const id of unreadRoomIds) {
     if (id !== "general" && !accessiblePrivateRoomIds.includes(id)) unreadRoomIds.delete(id);
-  }
-  if (autoSelectPrivateRoom && privateRoomDirectoryReady && privateRoomMembershipsReady) {
-    autoSelectPrivateRoom = false;
-    if (accessiblePrivateRoomIds.length) void switchRoom(accessiblePrivateRoomIds[0]);
   }
   if (activeRoom !== "general" && !canEnterPrivateRoom(activeRoom)) void switchRoom("general");
   paintRoomsMenu();
@@ -2208,10 +2197,6 @@ function watchLegacyVipName(session) {
         vip: { name: legacyVipName || "غرفة خاصة 🔒", memberCount: 1 }
       };
     }
-    privateRoomMetadataReadyIds.add("vip");
-    privateRoomDirectoryReady = Object.keys(privateRoomMemberships)
-      .filter(id => privateRoomMemberships[id] === true)
-      .every(id => privateRoomMetadataReadyIds.has(id));
     updateAccessiblePrivateRooms();
   }, error => {
     if (session !== authGeneration || !me) return;
@@ -2260,19 +2245,15 @@ function watchPrivateRooms() {
   if (offLegacyVipName) { offLegacyVipName(); offLegacyVipName = null; }
   for (const stop of offPrivateRoomMetadata.values()) stop();
   offPrivateRoomMetadata.clear();
-  privateRoomMetadataReadyIds.clear();
   if (!me) return;
   const session = authGeneration, owner = isOwner();
   privateRoomDirectory = {};
-  privateRoomDirectoryReady = false;
-  privateRoomMembershipsReady = owner;
   if (owner) {
     privateRoomMembershipIndex = {};
     mergePrivateRoomMemberships();
     offPrivateRoomDirectory = onValue(ref(db, "privateRoomDirectory"), snapshot => {
       if (session !== authGeneration || !me || !isOwner()) return;
       privateRoomDirectory = snapshot.val() || {};
-      privateRoomDirectoryReady = true;
       updateAccessiblePrivateRooms();
       renderPanel();
     }, error => {
@@ -2288,7 +2269,6 @@ function watchPrivateRooms() {
     if (session !== authGeneration || !me) return;
     privateRoomMembershipIndex = snapshot.val() || {};
     mergePrivateRoomMemberships();
-    privateRoomMembershipsReady = true;
     syncMemberPrivateRoomMetadata(session);
     updateAccessiblePrivateRooms();
     renderPanel();
@@ -2355,12 +2335,12 @@ function watchAll() {
     if (offLegacyVipName) { offLegacyVipName(); offLegacyVipName = null; }
     if (offManagedRoomMembers) { offManagedRoomMembers(); offManagedRoomMembers = null; }
     for (const stop of offPrivateRoomMetadata.values()) stop();
-    offPrivateRoomMetadata.clear(); privateRoomMetadataReadyIds.clear();
+    offPrivateRoomMetadata.clear();
     stopRoomNotificationListeners();
     if (offEmails) { offEmails(); offEmails = null; }
     usersMap = {}; settings = {}; emails = {}; ownerUid = null;
     privateRoomDirectory = {}; privateRoomMemberships = {}; privateRoomMembershipIndex = {};
-    accessiblePrivateRoomIds = []; privateRoomDirectoryReady = false; privateRoomMembershipsReady = false;
+    accessiblePrivateRoomIds = [];
     managedPrivateRoomId = null; managedPrivateRoomMembers = {}; legacyVipName = ""; legacyVipMember = false;
     unreadRoomIds.clear(); closeRoomsMenu(); paintRoomsMenu();
     panel.hidden = true; $("banned").hidden = true; $("pinbar").hidden = true;
@@ -2929,7 +2909,16 @@ function renderPrivateRoomsAdmin() {
   const rooms = Object.entries(privateRoomDirectory)
     .sort(([, a], [, b]) => (a.name || "").localeCompare(b.name || ""));
   $("privateRoomsAdminSummary").textContent = `🔒 إدارة الغرف الخاصة (${rooms.length} غرفة)`;
-  $("privateRoomsAdminList").replaceChildren(...(rooms.length ? rooms.map(([id, room]) => {
+  const generalItem = el("div", "private-room-admin-item");
+  const generalRow = el("div", "private-room-admin-row");
+  generalRow.append(el("span", "private-room-admin-name", "💬 الغرفة العامة (الأساسية)"));
+  const enterGeneral = el("button", null, "🚪 دخول الغرفة");
+  enterGeneral.type = "button";
+  enterGeneral.onclick = () => { void enterRoomFromOwner("general"); };
+  generalRow.append(enterGeneral);
+  generalItem.append(generalRow);
+
+  $("privateRoomsAdminList").replaceChildren(generalItem, ...(rooms.length ? rooms.map(([id, room]) => {
     const item = el("div", "private-room-admin-item");
     const row = el("div", "private-room-admin-row");
     const isOpen = managedPrivateRoomId === id;
@@ -2973,12 +2962,19 @@ function createManagedPrivateRoomPanel(roomId, room) {
   removeRoom.id = "deletePrivateRoom";
   removeRoom.type = "button";
   removeRoom.onclick = () => { void deleteManagedPrivateRoom(roomId); };
-  head.append(rename, removeRoom);
+  const enterRoom = el("button", "private-room-admin-enter", "🚪 دخول الغرفة");
+  enterRoom.type = "button";
+  enterRoom.onclick = () => { void enterRoomFromOwner(roomId); };
+  head.append(rename, removeRoom, enterRoom);
 
   const members = el("div");
   members.id = "managedPrivateRoomMembers";
   section.append(head, members);
   return section;
+}
+
+async function enterRoomFromOwner(roomId) {
+  if (await switchRoom(roomId)) panel.hidden = true;
 }
 
 function toggleManagedPrivateRoom(roomId) {
