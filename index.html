@@ -720,12 +720,16 @@ function isPageForeground() {
   return document.visibilityState === "visible";
 }
 
+const mutedRoomInterests = new Set();
+const roomInterestRestoreTimers = new Map();
+
 async function reconcileRoomInterest(client) {
   const isForeground = isPageForeground();
   const desired = new Set();
-  if (!isForeground || activeRoom !== "general") desired.add("chat");
+  if ((!isForeground || activeRoom !== "general") && !mutedRoomInterests.has("chat")) desired.add("chat");
   for (const roomId of accessiblePrivateRoomIds) {
-    if (!isForeground || activeRoom !== roomId) desired.add(privateRoomInterest(roomId));
+    const interest = privateRoomInterest(roomId);
+    if ((!isForeground || activeRoom !== roomId) && !mutedRoomInterests.has(interest)) desired.add(interest);
   }
   for (const interest of roomInterestSubscriptions) {
     if (!desired.has(interest)) await client.removeDeviceInterest(interest);
@@ -734,6 +738,51 @@ async function reconcileRoomInterest(client) {
     if (!roomInterestSubscriptions.has(interest)) await client.addDeviceInterest(interest);
   }
   roomInterestSubscriptions = desired;
+}
+
+async function temporarilyMuteRoomInterest(interest) {
+  const uid = me?.uid;
+  const session = authGeneration;
+  if (!uid || !beamsClientPromise || activeBeamsInterest !== `user_${uid}`) return null;
+
+  mutedRoomInterests.add(interest);
+  const operation = beamsSubscriptionQueue.then(async () => {
+    if (session !== authGeneration || me?.uid !== uid || activeBeamsInterest !== `user_${uid}`) return null;
+    const client = await beamsClientPromise;
+    if (roomInterestSubscriptions.has(interest)) {
+      await client.removeDeviceInterest(interest);
+      roomInterestSubscriptions.delete(interest);
+    }
+    return { client, uid, session };
+  });
+  beamsSubscriptionQueue = operation.catch(error => {
+    mutedRoomInterests.delete(interest);
+    console.error(`Could not temporarily remove Pusher Beams interest ${interest}`, error);
+  });
+  return operation;
+}
+
+function restoreRoomInterestAfterDelay(interest, muteState) {
+  const previousTimer = roomInterestRestoreTimers.get(interest);
+  if (previousTimer) clearTimeout(previousTimer);
+
+  const timer = setTimeout(() => {
+    roomInterestRestoreTimers.delete(interest);
+    mutedRoomInterests.delete(interest);
+    if (muteState.session !== authGeneration || me?.uid !== muteState.uid
+      || activeBeamsInterest !== `user_${muteState.uid}`) return;
+
+    const operation = beamsSubscriptionQueue.then(async () => {
+      if (muteState.session !== authGeneration || me?.uid !== muteState.uid
+        || activeBeamsInterest !== `user_${muteState.uid}`) return;
+      const client = await beamsClientPromise;
+      await reconcileRoomInterest(client);
+    });
+    beamsSubscriptionQueue = operation.catch(error => {
+      console.error(`Could not restore Pusher Beams interest ${interest}`, error);
+    });
+  }, 2500);
+  roomInterestRestoreTimers.set(interest, timer);
 }
 
 async function retainChatInterestForUpdate() {
@@ -866,13 +915,26 @@ function notificationBody(message) {
 
 async function sendPushNotification(title, body, room = activeRoom) {
   if (!CLOUDFLARE_WORKER_URL) return;
+  const interest = room === "general" ? "chat" : privateRoomInterest(room);
+  let muteState = null;
   try {
-    await fetch(CLOUDFLARE_WORKER_URL, {
+    muteState = await temporarilyMuteRoomInterest(interest);
+    const request = fetch(CLOUDFLARE_WORKER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ interests: [room === "general" ? "chat" : privateRoomInterest(room)], title, body, deep_link: location.href })
+      body: JSON.stringify({ interests: [interest], title, body, deep_link: location.href })
     });
-  } catch {}
+    if (muteState) {
+      restoreRoomInterestAfterDelay(interest, muteState);
+      muteState = null;
+    }
+    const response = await request;
+    if (!response.ok) throw new Error(`Notification worker returned ${response.status}`);
+  } catch (error) {
+    console.error(`Could not send push notification for ${room}`, error);
+  } finally {
+    if (muteState) restoreRoomInterestAfterDelay(interest, muteState);
+  }
 }
 
 /* Owner identity: the verified Google account with this email becomes the Owner.
